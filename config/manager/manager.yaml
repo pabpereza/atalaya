@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atalaya-operator
+  namespace: atalaya-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atalaya-operator
+  namespace: atalaya-system
+  labels:
+    app.kubernetes.io/name: atalaya-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atalaya-operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atalaya-operator
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+    spec:
+      serviceAccountName: atalaya-operator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: operator
+        image: atalaya.local/operator:dev
+        imagePullPolicy: IfNotPresent
+        args:
+        - --leader-elect
+        - --health-probe-bind-address=:8081
+        - --zap-devel=false
+        - --network-provider=standard
+        # controller-runtime's metrics (reconcile times, work queues) and the process's own.
+        - --metrics-bind-address=:9090
+        env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef: { fieldPath: metadata.namespace }
+        envFrom:
+        # ATALAYA_TELEMETRY_COLLECTOR: where the sandboxes' spans go, through the gateway
+        # (deploy/lab/observability.sh); optional.
+        - configMapRef: { name: atalaya-telemetry, optional: true }
+        ports:
+        - name: health
+          containerPort: 8081
+        - name: metrics
+          containerPort: 9090
+        livenessProbe:
+          httpGet: { path: /healthz, port: health }
+          initialDelaySeconds: 10
+        readinessProbe:
+          httpGet: { path: /readyz, port: health }
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits: { memory: 256Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]

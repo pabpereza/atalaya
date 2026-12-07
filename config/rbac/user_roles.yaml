@@ -1,0 +1,93 @@
+# Predefined roles for people. The platform has no RBAC of its own: bind these
+# with a ClusterRoleBinding (whole cluster) or a RoleBinding (one team's namespace).
+#
+# None of them, on purpose, grants: `serviceaccounts/token` (a token of an agent's
+# ServiceAccount passes for a running session; see config/admission), `pods/exec` into
+# sandboxes, Secrets, or the status of any object (only the operator writes status).
+
+# Platform administrator: connectors, grants, model providers and the cluster-wide egress
+# ceiling, plus everything a session operator can do. Bind it with a ClusterRoleBinding.
+# The credentials themselves are Secrets of the platform namespace and are not included.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-platform-admin
+  labels:
+    atalaya.dev/role: platform-admin
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["connectors", "connectorgrants", "modelproviders", "clusteregresspolicies"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# Labelling agents: the labels of an Agent select the grants that apply to it, so setting
+# them goes with the right to write grants (config/admission/agent_labels.yaml).
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agents/labels"]
+  verbs: ["update"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agents", "agentsessions", "agentschedules", "agentpolicies", "policybindings", "budgets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["toolapprovals"]
+  verbs: ["get", "list", "watch", "update", "patch", "delete"]
+# The consoles' API (the BFF, served by the API server as console.atalaya.dev): the
+# conversations, decisions, queries and audit trail, and talking to the agents. The BFF then
+# checks, per namespace, the permissions on agentsessions above.
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/events", "queries", "decisions", "audit"]
+  verbs: ["get", "list"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessionevents", "decisions"]
+  verbs: ["watch"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/messages", "sessions/cancel"]
+  verbs: ["create"]
+---
+# Session operator: the agents, sessions and schedules of a team, their
+# AgentPolicies and PolicyBindings and budgets, and the approval of held tool calls. Meant for a RoleBinding in the team's namespace.
+# It cannot touch connectors or grants, so a team cannot give itself access to a tool,
+# and it cannot create approvals, only decide those the platform created.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-session-operator
+  labels:
+    atalaya.dev/role: session-operator
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agents", "agentsessions", "agentschedules", "agentpolicies", "policybindings", "budgets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["toolapprovals"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+# The consoles' API (the BFF, served by the API server as console.atalaya.dev): the
+# conversations, decisions, queries and audit trail, and talking to the agents. The BFF then
+# checks, per namespace, the permissions on agentsessions above.
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/events", "queries", "decisions", "audit"]
+  verbs: ["get", "list"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessionevents", "decisions"]
+  verbs: ["watch"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/messages", "sessions/cancel"]
+  verbs: ["create"]
+---
+# Read-only: every Atalaya object, nothing else. With a RoleBinding it shows one namespace;
+# with a ClusterRoleBinding, also the cluster-scoped kinds (connectors, grants, providers).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-viewer
+  labels:
+    atalaya.dev/role: viewer
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["*"]
+  verbs: ["get", "list", "watch"]
+# The consoles' API, read-only: conversations, decisions, queries and audit trail.
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/events", "queries", "decisions", "audit"]
+  verbs: ["get", "list"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessionevents", "decisions"]
+  verbs: ["watch"]

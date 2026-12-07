@@ -1,0 +1,63 @@
+# Agent with a closed network, as the standard NetworkProvider would render it:
+# the template's NetworkPolicy only lets the pod reach the egress proxy. There is no DNS
+# rule: the proxy is addressed by its ClusterIP and resolves names itself.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: net-agent
+  namespace: team-sre
+automountServiceAccountToken: false
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata:
+  name: net-agent
+  namespace: team-sre
+spec:
+  networkPolicyManagement: Managed
+  networkPolicy:
+    ingress: []                       # nothing reaches the agent
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels: { kubernetes.io/metadata.name: platform-gateways }
+        podSelector:
+          matchLabels: { app: egress-proxy }
+      ports:
+      - { protocol: TCP, port: 3128 }
+  envVarsInjectionPolicy: Disallowed
+  podTemplate:
+    metadata:
+      labels:
+        atalaya.dev/agent: net-agent
+    spec:
+      serviceAccountName: net-agent
+      automountServiceAccountToken: false
+      containers:
+      - name: agent
+        image: curlimages/curl:8.17.0
+        command: ["sleep", "infinity"]
+        env:
+        - { name: HTTPS_PROXY, value: "http://10.96.248.46:3128" }
+        - { name: HTTP_PROXY, value: "http://10.96.248.46:3128" }
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata:
+  name: net-agent
+  namespace: team-sre
+spec:
+  replicas: 2
+  sandboxTemplateRef:
+    name: net-agent
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxClaim
+metadata:
+  name: net-session
+  namespace: team-sre
+  labels:
+    atalaya.dev/session: net-session
+spec:
+  warmPoolRef:
+    name: net-agent

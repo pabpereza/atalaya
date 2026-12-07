@@ -1,0 +1,49 @@
+# Images are built with ko (https://ko.build): static Go binaries on a distroless, non-root base.
+defaultBaseImage: gcr.io/distroless/static:nonroot
+# The attack batteries' test image needs a shell next to its binary: the checks run inside the sandbox.
+baseImageOverrides:
+  github.com/pabpereza/atalaya/experiments/testbed: docker.io/curlimages/curl:8.17.0
+defaultPlatforms:
+- linux/arm64
+- linux/amd64
+builds:
+- id: operator
+  main: ./cmd/operator
+  ldflags:
+  - -s -w
+- id: bff
+  main: ./cmd/bff
+  ldflags:
+  - -s -w
+- id: egress-proxy
+  main: ./cmd/egress-proxy
+  ldflags:
+  - -s -w
+- id: pdp
+  main: ./cmd/pdp
+  ldflags:
+  - -s -w
+- id: reference-agent
+  main: ./cmd/reference-agent
+  ldflags:
+  - -s -w
+- id: secret-sync
+  main: ./cmd/secret-sync
+  ldflags:
+  - -s -w
+- id: ssh-connector
+  main: ./cmd/ssh-connector
+  ldflags:
+  - -s -w
+- id: http-connector
+  main: ./cmd/http-connector
+  ldflags:
+  - -s -w
+- id: package-mirror
+  main: ./cmd/package-mirror
+  ldflags:
+  - -s -w
+- id: testbed
+  main: ./experiments/testbed
+  ldflags:
+  - -s -w

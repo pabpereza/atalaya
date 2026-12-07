@@ -1,0 +1,54 @@
+# What the operator would generate for one Agent: its ServiceAccount,
+# a SandboxTemplate whose pod gets a projected token for the gateways, and a warm pool.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-sre
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sre-agent
+  namespace: team-sre
+automountServiceAccountToken: false     # no token for the Kubernetes API
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata:
+  name: sre-agent
+  namespace: team-sre
+spec:
+  networkPolicyManagement: Unmanaged    # the network is P4's job
+  podTemplate:
+    metadata:
+      labels:
+        atalaya.dev/agent: sre-agent
+    spec:
+      serviceAccountName: sre-agent
+      automountServiceAccountToken: false
+      containers:
+      - name: agent
+        image: curlimages/curl:8.17.0
+        command: ["sleep", "infinity"]
+        volumeMounts:
+        - name: atalaya-token
+          mountPath: /var/run/atalaya
+          readOnly: true
+      volumes:
+      - name: atalaya-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              path: token
+              audience: atalaya-gateway   # only the gateways accept it
+              expirationSeconds: 600      # kubelet rotates it before it expires
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata:
+  name: sre-agent
+  namespace: team-sre
+spec:
+  replicas: 1
+  sandboxTemplateRef:
+    name: sre-agent

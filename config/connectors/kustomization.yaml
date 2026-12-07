@@ -1,0 +1,4 @@
+resources:
+- secret-sync.yaml
+- ssh-connector.yaml
+- http-connector.yaml

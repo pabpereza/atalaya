@@ -1,0 +1,13 @@
+# Prints the kernel seen from inside a gVisor sandbox: it reports gVisor's own
+# kernel version and the "Starting gVisor..." lines instead of the host's.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: check-gvisor
+spec:
+  runtimeClassName: gvisor
+  restartPolicy: Never
+  containers:
+  - name: check
+    image: busybox:1.37
+    command: ["sh", "-c", "uname -a; dmesg | head -5"]

@@ -1,0 +1,40 @@
+# Go
+/bin/
+*.test
+*.out
+coverage.*
+
+# Node
+node_modules/
+web/dist/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Heavy experiment results
+experiments/**/raw/
+
+# System and editors
+.DS_Store
+*.bkp
+
+# Web console build copied for the BFF image (make console)
+/cmd/bff/kodata/console/*
+!/cmd/bff/kodata/console/README.txt
+
+# Binaries built at the repository root by a bare `go build ./cmd/...`
+/operator
+/egress-proxy
+/pdp
+/bff
+/secret-sync
+/ssh-connector
+/http-connector
+/package-mirror
+/reference-agent
+/kubectl-agents
+/testbed

@@ -1,0 +1,1949 @@
+/*
+Copyright 2026 Pablo Pérez.
+
+Part of Atalaya, developed as the Trabajo Fin de Estudios (bachelor's thesis)
+of the Grado en Ingeniería Informática at UNIR (Universidad Internacional de
+La Rioja). Author: Pablo Pérez.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+/*
+ * Styles of the Atalaya views. Everything is scoped under .atalaya and driven by
+ * custom properties, so both shells get the same structure and each brings its
+ * own colors: the Headlamp plugin through Host.themeTokens, the web console with
+ * its own palette (apps/console/src/theme.css). The values below are the neutral
+ * defaults. No external fonts or assets.
+ */
+
+.atalaya {
+  --at-bg: transparent;
+  --at-surface: #ffffff;
+  --at-surface-2: #f3f5f8;
+  --at-border: #d0d7de;
+  /* Edges of what can be operated (inputs, buttons): told apart from the surface, not only from the page. */
+  --at-border-strong: var(--at-border);
+  --at-text: #1b1f24;
+  --at-muted: #57606a;
+  /* Main action and selection. */
+  --at-primary: #0b5cad;
+  --at-on-primary: #ffffff;
+  --at-link: var(--at-primary);
+  /* The primary color where it is text or a line, not a fill. */
+  --at-accent: var(--at-primary);
+  /* Dark enough for 4.5:1 on its own tinted badge, over any of the surfaces. */
+  --at-success: #116329;
+  --at-warning: #8a5a00;
+  --at-danger: #c21f2b;
+  --at-info: #0b5cad;
+  --at-neutral: #57606a;
+  --at-focus: #0b5cad;
+  /* Charts: verdicts, then the series in order. They stay apart for the common forms of color blindness. */
+  --at-allow: #0b5cad;
+  --at-deny: #c2410c;
+  --at-hold: #7c3aed;
+  --at-chart-1: #0b5cad;
+  --at-chart-2: #c2410c;
+  --at-chart-3: #7c3aed;
+  --at-chart-4: #0f766e;
+  --at-chart-5: #a16207;
+  --at-chart-6: #be185d;
+  --at-radius: 6px;
+  --at-radius-lg: 8px;
+  --at-shadow: none;
+  --at-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Headings and figures. A shell with a display font of its own sets it. */
+  --at-display: inherit;
+
+  color: var(--at-text);
+  background: var(--at-bg);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 16px 24px 32px;
+  box-sizing: border-box;
+}
+
+.atalaya[data-theme='dark'] {
+  --at-surface: #1c2128;
+  --at-surface-2: #262c36;
+  --at-border: #444c56;
+  --at-text: #e6edf3;
+  --at-muted: #a3adb8;
+  --at-primary: #6cb6ff;
+  --at-on-primary: #0d1117;
+  --at-success: #6bc46d;
+  --at-warning: #dba93c;
+  --at-danger: #ff8a80;
+  --at-info: #6cb6ff;
+  /* Lighter than the muted text: 4.7:1 on its tinted badge over a held approval (amber tint). */
+  --at-neutral: #b1bac4;
+  --at-focus: #6cb6ff;
+  --at-allow: #6cb6ff;
+  --at-deny: #fb923c;
+  --at-hold: #c4b5fd;
+  --at-chart-1: #6cb6ff;
+  --at-chart-2: #fb923c;
+  --at-chart-3: #c4b5fd;
+  --at-chart-4: #5eead4;
+  --at-chart-5: #fcd34d;
+  --at-chart-6: #f9a8d4;
+}
+
+.atalaya *,
+.atalaya *::before,
+.atalaya *::after {
+  box-sizing: border-box;
+}
+
+.atalaya :focus-visible {
+  outline: 2px solid var(--at-focus);
+  outline-offset: 2px;
+}
+
+.atalaya a {
+  color: var(--at-link);
+  text-decoration: none;
+}
+.atalaya a:hover {
+  text-decoration: underline;
+}
+
+.atalaya code,
+.atalaya pre,
+.atalaya .at-mono {
+  font-family: var(--at-mono);
+  font-size: 12.5px;
+}
+.atalaya pre {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--at-surface-2);
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.atalaya h1,
+.atalaya h2,
+.atalaya h3 {
+  font-family: var(--at-display);
+}
+
+/* Page */
+.at-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+}
+.at-page-title {
+  flex: 1 1 320px;
+  min-width: 200px;
+}
+.at-page-title h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.at-page-title p {
+  margin: 4px 0 0;
+  color: var(--at-muted);
+  max-width: 78ch;
+}
+.at-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.at-breadcrumb {
+  font-size: 13px;
+  color: var(--at-muted);
+  margin-bottom: 4px;
+}
+
+/* Section */
+.at-section {
+  background: var(--at-surface);
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius-lg);
+  box-shadow: var(--at-shadow);
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.at-section-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--at-border);
+  min-height: 46px;
+}
+.at-section-header h2 {
+  font-size: 14.5px;
+  font-weight: 600;
+  margin: 0;
+  flex: 1 1 auto;
+}
+.at-section-note {
+  color: var(--at-muted);
+  font-size: 12.5px;
+}
+.at-section-body {
+  padding: 14px;
+}
+.at-section-body.at-flush {
+  padding: 0;
+}
+/* The last row of a flush table follows the rounded corners of its section. */
+.at-section-body.at-flush > .at-table-wrap:last-child {
+  border-radius: 0 0 var(--at-radius-lg) var(--at-radius-lg);
+}
+
+.at-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  align-items: start;
+  margin-bottom: 16px;
+}
+.at-grid > .at-section {
+  margin-bottom: 0;
+}
+/* Two columns, the first one wider; one column when there is no room. */
+.at-split {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  align-items: start;
+  margin-bottom: 16px;
+}
+.at-split > .at-section {
+  margin-bottom: 0;
+  height: 100%;
+}
+@media (max-width: 1000px) {
+  .at-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Figures */
+.at-stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  margin-bottom: 16px;
+}
+.at-stat {
+  position: relative;
+  background: var(--at-surface);
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius-lg);
+  box-shadow: var(--at-shadow);
+  padding: 12px 14px 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'label label' 'value spark' 'hint hint';
+  grid-template-rows: auto auto 1fr;
+  align-items: end;
+  gap: 2px 10px;
+  color: inherit;
+  overflow: hidden;
+}
+/* A thin line on top says what kind of figure it is, next to its label. */
+.at-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--at-stat-color, transparent);
+}
+.at-stat[data-tone='warning'] {
+  --at-stat-color: var(--at-warning);
+}
+.at-stat[data-tone='danger'] {
+  --at-stat-color: var(--at-danger);
+}
+.at-stat[data-tone='success'] {
+  --at-stat-color: var(--at-success);
+}
+.at-stat[data-tone='info'] {
+  --at-stat-color: var(--at-info);
+}
+.at-stat-label {
+  grid-area: label;
+  color: var(--at-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atalaya .at-stat-label a {
+  color: inherit;
+}
+.at-stat-value {
+  grid-area: value;
+  font-family: var(--at-display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.at-stat-hint {
+  grid-area: hint;
+  align-self: start;
+  min-height: 18px;
+  color: var(--at-muted);
+  font-size: 12.5px;
+}
+.at-stat[data-tone='warning'] .at-stat-value {
+  color: var(--at-warning);
+}
+.at-stat[data-tone='danger'] .at-stat-value {
+  color: var(--at-danger);
+}
+.at-spark {
+  grid-area: spark;
+  justify-self: end;
+  width: 100%;
+  max-width: 84px;
+  height: 30px;
+  color: var(--at-stat-color, var(--at-info));
+  overflow: visible;
+}
+
+/* Table */
+.at-table-wrap {
+  overflow-x: auto;
+  /* The table is laid out for the room this region has, not for the window: the views also live inside Headlamp. */
+  container-type: inline-size;
+}
+.at-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.at-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.at-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--at-muted);
+  background: color-mix(in srgb, var(--at-surface-2) 55%, var(--at-surface));
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--at-border);
+  white-space: nowrap;
+}
+.at-table td {
+  padding: 8px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--at-border) 70%, transparent);
+  vertical-align: top;
+}
+/* What a row is about stays on one line: a name, a host, a time. */
+.at-table td:first-child {
+  white-space: nowrap;
+}
+.at-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.at-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+.at-table tbody tr:hover {
+  background: var(--at-surface-2);
+}
+/* The first cell of a row carries a marker while the pointer is on it. */
+.at-table tbody tr:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--at-primary);
+}
+.at-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+/* A column that stays in sight at the end of the row while the rest scrolls under it. */
+.at-table .at-pin {
+  position: sticky;
+  right: 0;
+  background: var(--at-surface);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--at-border) 70%, transparent);
+}
+.at-table th.at-pin {
+  background: color-mix(in srgb, var(--at-surface-2) 55%, var(--at-surface));
+}
+.at-table tbody tr:hover td.at-pin {
+  background: var(--at-surface-2);
+}
+/* Names of things as they are written in the cluster: sessions, rules, hosts. */
+.at-id {
+  font-family: var(--at-mono);
+  font-size: 12.5px;
+}
+.at-break {
+  overflow-wrap: anywhere;
+}
+/* A column whose content is long text or long names: it does not give its room away. */
+.at-table td.at-wide,
+.at-wide {
+  min-width: 200px;
+}
+/* A name with no limit to its length (a host an agent chose): whole on a line while it is short, wrapped past that. */
+.at-long {
+  display: block;
+  max-width: 46ch;
+  white-space: normal;
+  /* Not "anywhere": a short name must not be broken to make a column narrower. */
+  overflow-wrap: break-word;
+}
+.at-nowrap {
+  white-space: nowrap;
+}
+.at-cell-sub {
+  display: block;
+  color: var(--at-muted);
+  font-size: 12px;
+}
+
+/* Badges */
+.at-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--at-neutral);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.at-badge[data-tone='success'] {
+  color: var(--at-success);
+}
+.at-badge[data-tone='warning'] {
+  color: var(--at-warning);
+}
+.at-badge[data-tone='danger'] {
+  color: var(--at-danger);
+}
+.at-badge[data-tone='info'] {
+  color: var(--at-info);
+}
+.at-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+  flex: none;
+}
+/* A phase in which something is happening, or somebody is waited for: its dot glows. */
+.at-badge[data-active] .at-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent), 0 0 8px currentColor;
+}
+.at-badge[data-active='running'] .at-dot,
+.at-live[data-state='live'] .at-dot {
+  animation: at-pulse 2s ease-in-out infinite;
+}
+.at-live {
+  display: inline-flex;
+}
+.at-live[data-state='live'] .at-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent);
+}
+@keyframes at-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Buttons and inputs */
+.at-button {
+  font: inherit;
+  font-weight: 600;
+  padding: 5px 13px;
+  border-radius: var(--at-radius);
+  border: 1px solid var(--at-border-strong);
+  background: var(--at-surface);
+  color: var(--at-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  text-decoration: none !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease, filter 0.12s ease;
+}
+.at-button:hover:not(:disabled) {
+  background: var(--at-surface-2);
+  border-color: color-mix(in srgb, var(--at-text) 35%, var(--at-border-strong));
+}
+.at-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.at-button[data-variant='primary'] {
+  background: var(--at-primary);
+  border-color: var(--at-primary);
+  color: var(--at-on-primary);
+}
+.at-button[data-variant='primary']:hover:not(:disabled) {
+  background: var(--at-primary);
+  border-color: var(--at-primary);
+  filter: brightness(1.08);
+}
+.at-button[data-variant='danger'] {
+  color: var(--at-danger);
+  border-color: color-mix(in srgb, var(--at-danger) 70%, transparent);
+}
+.at-button[data-variant='danger']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--at-danger) 10%, var(--at-surface));
+  border-color: var(--at-danger);
+}
+
+.at-input,
+.at-select,
+.at-textarea {
+  font: inherit;
+  color: var(--at-text);
+  background: var(--at-surface);
+  border: 1px solid var(--at-border-strong);
+  border-radius: var(--at-radius);
+  padding: 5px 9px;
+  min-height: 32px;
+  max-width: 100%;
+}
+.at-input::placeholder,
+.at-textarea::placeholder {
+  color: var(--at-muted);
+  opacity: 1;
+}
+.at-textarea {
+  width: 100%;
+  resize: vertical;
+}
+.at-input[aria-invalid='true'],
+.at-select[aria-invalid='true'],
+.at-textarea[aria-invalid='true'] {
+  border-color: var(--at-danger);
+}
+.at-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.at-toolbar label,
+.at-inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--at-muted);
+  font-size: 13px;
+}
+.at-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--at-text) !important;
+}
+.at-check input {
+  accent-color: var(--at-primary);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+/* A few checkboxes side by side: the policies of a binding, its agents. */
+.at-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+/* Segmented control: one choice out of a few, all in sight. */
+.at-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--at-border);
+  border-radius: calc(var(--at-radius) + 2px);
+  background: var(--at-surface-2);
+}
+.at-segmented button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--at-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--at-radius);
+  padding: 3px 10px;
+  min-height: 28px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.at-segmented button:hover {
+  color: var(--at-text);
+}
+.at-segmented button[aria-pressed='true'] {
+  color: var(--at-text);
+  background: var(--at-surface);
+  border-color: var(--at-border-strong);
+  box-shadow: inset 0 -2px 0 var(--at-primary);
+}
+.at-segmented-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--at-muted);
+}
+
+/* Forms */
+.at-form {
+  display: grid;
+  gap: 12px;
+}
+.at-field {
+  display: grid;
+  gap: 3px;
+}
+.at-field > label,
+.at-field > .at-field-label,
+.at-fieldset > legend {
+  font-weight: 600;
+  font-size: 13px;
+}
+.at-field .at-input,
+.at-field .at-select {
+  width: 100%;
+}
+.at-help {
+  color: var(--at-muted);
+  font-size: 12.5px;
+}
+.at-error-text {
+  color: var(--at-danger);
+  font-size: 12.5px;
+}
+.at-required {
+  color: var(--at-danger);
+}
+.at-fieldset {
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+  padding: 10px 12px;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.at-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 2px 0;
+}
+.at-details[open] > summary {
+  margin-bottom: 8px;
+}
+.at-array-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.at-array-item > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Notices and empty states */
+.at-notice {
+  border: 1px solid var(--at-border);
+  border-left: 4px solid var(--at-info);
+  border-radius: var(--at-radius);
+  background: var(--at-surface);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.at-notice[data-tone='danger'] {
+  border-left-color: var(--at-danger);
+}
+.at-notice[data-tone='warning'] {
+  border-left-color: var(--at-warning);
+}
+.at-notice[data-tone='success'] {
+  border-left-color: var(--at-success);
+}
+.at-notice strong {
+  display: block;
+}
+.at-notice p {
+  margin: 2px 0 0;
+  color: var(--at-muted);
+  word-break: break-word;
+}
+.at-section-body > .at-notice:last-child,
+.at-dialog-body > .at-notice:last-child {
+  margin-bottom: 0;
+}
+.at-empty {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--at-muted);
+}
+.at-empty strong {
+  display: block;
+  color: var(--at-text);
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+.at-loading {
+  padding: 20px 14px;
+  color: var(--at-muted);
+}
+
+/* Key/value lists */
+.at-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.at-kv dt {
+  color: var(--at-muted);
+}
+.at-kv[data-inline] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 13px;
+}
+.at-kv[data-inline] dd {
+  margin-right: 18px;
+}
+.at-kv dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+.at-conditions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.at-conditions > li {
+  padding: 10px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--at-border) 70%, transparent);
+}
+.at-conditions > li:last-child {
+  border-bottom: 0;
+}
+.at-condition-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.at-condition-since {
+  margin-left: auto;
+  color: var(--at-muted);
+  font-size: 12.5px;
+}
+.at-conditions p {
+  margin: 4px 0 0;
+  color: var(--at-muted);
+  font-size: 13px;
+}
+.at-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.at-chip {
+  font-family: var(--at-mono);
+  font-size: 12px;
+  background: var(--at-surface-2);
+  border: 1px solid var(--at-border);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.at-muted {
+  color: var(--at-muted);
+}
+
+/* Dialog */
+.at-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 6, 14, 0.62);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6vh 16px 16px;
+  z-index: 1400;
+  overflow: auto;
+}
+.at-dialog {
+  background: var(--at-surface);
+  color: var(--at-text);
+  border: 1px solid var(--at-border-strong);
+  border-radius: calc(var(--at-radius-lg) + 2px);
+  width: min(640px, 100%);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+.at-dialog-header {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--at-border);
+}
+.at-dialog-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.at-dialog-body {
+  padding: 16px;
+}
+.at-dialog-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--at-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Session detail: conversation on the left, timeline on the right */
+.at-session {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .at-session {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* What the session waits for, said above everything else. */
+.at-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid color-mix(in srgb, var(--at-warning) 55%, transparent);
+  border-radius: var(--at-radius-lg);
+  background: color-mix(in srgb, var(--at-warning) 12%, var(--at-surface));
+}
+.at-banner-icon {
+  color: var(--at-warning);
+  display: inline-flex;
+}
+.at-banner-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.at-banner-text strong {
+  display: block;
+}
+.at-banner-text span {
+  color: var(--at-muted);
+  font-size: 13px;
+}
+.at-conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  max-height: min(66vh, 760px);
+  overflow-y: auto;
+}
+.at-message {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 4px 10px;
+  max-width: 86%;
+  align-self: flex-start;
+}
+.at-message[data-role='user'] {
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-self: flex-end;
+}
+.at-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  grid-row: 1 / span 2;
+  background: var(--at-surface-2);
+  border: 1px solid var(--at-border);
+  color: var(--at-info);
+}
+.at-message[data-role='user'] .at-avatar {
+  grid-column: 2;
+  color: var(--at-accent);
+  border-color: color-mix(in srgb, var(--at-accent) 45%, var(--at-border));
+}
+.at-message-meta {
+  font-size: 12px;
+  color: var(--at-muted);
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.at-message[data-role='user'] .at-message-meta {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: flex-end;
+}
+.at-message-author {
+  font-weight: 600;
+  color: var(--at-text);
+}
+.at-bubble {
+  grid-column: 2;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--at-border);
+  border-radius: 4px 14px 14px 14px;
+  padding: 8px 12px;
+  background: var(--at-surface-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.at-message[data-role='user'] .at-bubble {
+  grid-column: 1;
+  justify-self: end;
+  border-radius: 14px 4px 14px 14px;
+  background: color-mix(in srgb, var(--at-primary) 13%, var(--at-surface));
+  border-color: color-mix(in srgb, var(--at-primary) 45%, var(--at-border));
+}
+.at-bubble[data-structured] {
+  white-space: normal;
+  width: 100%;
+}
+
+/* Structured content a message carries as text: folded, and laid out when opened. */
+.at-struct > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-weight: 600;
+  list-style-position: inside;
+}
+.at-struct > summary::marker {
+  color: var(--at-muted);
+}
+.at-struct-count {
+  font-weight: 400;
+  font-size: 12.5px;
+  color: var(--at-muted);
+}
+.at-struct[open] > summary {
+  margin-bottom: 8px;
+}
+.atalaya .at-struct pre {
+  max-height: 320px;
+  background: var(--at-surface);
+}
+.at-struct-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.at-struct-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+  background: var(--at-surface);
+  min-width: 0;
+}
+.at-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  font-family: var(--at-mono);
+  font-size: 12px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--at-surface-2);
+  border: 1px solid var(--at-border);
+}
+.at-pair > span:first-child {
+  color: var(--at-muted);
+  flex: none;
+}
+.at-pair > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.at-pair[data-tone='success'] > span:last-child {
+  color: var(--at-success);
+}
+.at-pair[data-tone='danger'] > span:last-child {
+  color: var(--at-danger);
+}
+
+/* A tool call: one card from the request to its end. */
+.at-tool-event {
+  align-self: stretch;
+  margin-left: 38px;
+  border: 1px solid var(--at-border);
+  border-left: 3px solid var(--at-neutral);
+  border-radius: var(--at-radius);
+  padding: 9px 12px;
+  background: var(--at-surface);
+  display: grid;
+  /* One column no wider than the card: a long line of arguments is cut short, not the card stretched. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.at-tool-event[data-status='started'] {
+  border-left-color: var(--at-info);
+}
+.at-tool-event[data-status='succeeded'] {
+  border-left-color: var(--at-success);
+}
+.at-tool-event[data-status='failed'],
+.at-tool-event[data-status='denied'] {
+  border-left-color: var(--at-danger);
+}
+.at-tool-event[data-status='awaiting-approval'] {
+  border-left-color: var(--at-warning);
+}
+.at-tool-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+.at-tool-icon {
+  display: inline-flex;
+  color: var(--at-muted);
+}
+.at-tool-title {
+  font-weight: 600;
+}
+.atalaya .at-tool-title code {
+  font-size: 13px;
+}
+.at-tool-meta {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--at-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.at-tool-args > summary {
+  cursor: pointer;
+  color: var(--at-muted);
+  font-size: 12.5px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  list-style-position: inside;
+}
+.at-tool-args > summary > span:first-of-type {
+  font-weight: 600;
+}
+.at-tool-preview {
+  font-family: var(--at-mono);
+  font-size: 12px;
+  color: var(--at-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.at-tool-args[open] .at-tool-preview {
+  display: none;
+}
+.at-tool-args pre {
+  margin-top: 6px;
+}
+.at-status-event {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--at-muted);
+  width: 100%;
+}
+.at-status-event::before,
+.at-status-event::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--at-border);
+}
+.at-composer {
+  border-top: 1px solid var(--at-border);
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+.at-composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+/* Timeline: a rail with one node for each thing that happened. */
+.at-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 14px 14px 6px;
+  display: grid;
+}
+.at-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 13px 58px minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 12px;
+  font-size: 13px;
+}
+.at-timeline li::before {
+  content: '';
+  position: absolute;
+  left: 5.5px;
+  top: 16px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--at-border);
+}
+.at-timeline li:last-child::before {
+  display: none;
+}
+.at-node {
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--at-node, var(--at-neutral));
+  background: color-mix(in srgb, var(--at-node, var(--at-neutral)) 28%, var(--at-surface));
+}
+.at-timeline li[data-tone='info'] {
+  --at-node: var(--at-info);
+}
+.at-timeline li[data-tone='success'] {
+  --at-node: var(--at-success);
+}
+.at-timeline li[data-tone='warning'] {
+  --at-node: var(--at-warning);
+}
+.at-timeline li[data-tone='danger'] {
+  --at-node: var(--at-danger);
+}
+.at-timeline time {
+  color: var(--at-muted);
+  font-family: var(--at-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Approvals */
+.at-approval {
+  border: 1px solid var(--at-border);
+  border-left: 4px solid var(--at-warning);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-surface);
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+/* A call that waits for a person is the one thing on the page that must not be missed. */
+.at-approval[data-phase='Pending'] {
+  border-color: color-mix(in srgb, var(--at-warning) 55%, var(--at-border));
+  border-left-color: var(--at-warning);
+  background: color-mix(in srgb, var(--at-warning) 7%, var(--at-surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--at-warning) 14%, transparent);
+}
+.at-approval[data-phase='Approved'] {
+  border-left-color: var(--at-success);
+}
+.at-approval[data-phase='Rejected'] {
+  border-left-color: var(--at-danger);
+}
+.at-approval[data-phase='Expired'] {
+  border-left-color: var(--at-neutral);
+}
+.at-conversation > .at-approval {
+  margin-left: 38px;
+}
+.at-approval-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--at-warning);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.at-approval-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.atalaya .at-approval-head h2,
+.atalaya .at-approval-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-family: var(--at-mono);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.at-approval-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.at-stack {
+  display: grid;
+  gap: 12px;
+}
+
+/* Meter (budgets) */
+.at-meter {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--at-surface-2);
+  border: 1px solid var(--at-border);
+  overflow: hidden;
+  min-width: 120px;
+  margin-top: 4px;
+}
+.at-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--at-info);
+}
+.at-meter[data-tone='warning'] > span {
+  background: var(--at-warning);
+}
+.at-meter[data-tone='danger'] > span {
+  background: var(--at-danger);
+}
+
+/* Shares of a total side by side: allowed, denied, held. */
+.at-share {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--at-surface-2);
+}
+.at-share > span {
+  display: block;
+  min-width: 3px;
+}
+/* The colors of the charts, so that a verdict is the same color wherever it is drawn. */
+.at-share > [data-verdict='allow'] {
+  background: var(--at-allow);
+}
+.at-share > [data-verdict='deny'] {
+  /* Told apart by more than its color: denied is hatched. */
+  background: repeating-linear-gradient(135deg, var(--at-deny) 0 3px, color-mix(in srgb, var(--at-deny) 55%, transparent) 3px 6px);
+}
+.at-share > [data-verdict='hold'] {
+  background: var(--at-hold);
+}
+
+/* Overview: the four layers, from the sandbox to the outside. */
+.at-layers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px minmax(0, 3.2fr) 34px minmax(0, 0.95fr);
+  align-items: stretch;
+  padding: 10px 0 0;
+}
+.at-zone {
+  position: relative;
+  border: 1px dashed var(--at-border-strong);
+  border-radius: var(--at-radius-lg);
+  padding: 16px 10px 10px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.at-zone[data-zone='platform'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: color-mix(in srgb, var(--at-accent) 4%, transparent);
+  border-color: color-mix(in srgb, var(--at-accent) 40%, var(--at-border-strong));
+}
+.at-zone-label {
+  position: absolute;
+  top: -9px;
+  left: 12px;
+  padding: 0 6px;
+  background: var(--at-surface);
+  color: var(--at-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.at-zone[data-zone='platform'] .at-zone-label {
+  color: var(--at-accent);
+}
+.at-flow {
+  align-self: center;
+  width: 100%;
+  height: 16px;
+  color: var(--at-muted);
+}
+.at-flow path:first-child {
+  stroke-dasharray: 3 4;
+  animation: at-flow 1.2s linear infinite;
+}
+@keyframes at-flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.at-layer {
+  background: var(--at-surface);
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+  padding: 10px 12px;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+.at-zone[data-zone='platform'] .at-layer,
+.at-zone[data-zone='sandbox'] .at-layer {
+  background: var(--at-surface-2);
+}
+.at-layer-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: center;
+}
+.at-layer-icon {
+  grid-row: 1 / span 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--at-accent);
+  background: color-mix(in srgb, var(--at-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--at-accent) 30%, transparent);
+}
+.at-layer-step {
+  color: var(--at-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.atalaya .at-layer h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.atalaya .at-layer h3 a {
+  color: inherit;
+}
+.at-layer-note {
+  margin: 0;
+  color: var(--at-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.at-layer-figures {
+  display: grid;
+  gap: 6px;
+  align-content: end;
+}
+.at-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+}
+.at-count {
+  display: grid;
+  min-width: 0;
+}
+.at-count dt {
+  order: 2;
+  color: var(--at-muted);
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.at-count dd {
+  margin: 0;
+  font-family: var(--at-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.at-count[data-verdict='allow'] dt {
+  color: var(--at-success);
+}
+.at-count[data-verdict='deny'] dt {
+  color: var(--at-danger);
+}
+.at-count[data-verdict='hold'] dt {
+  color: var(--at-warning);
+}
+/* Inside a layer the counts are read down, one to a line: the figure, then what it counts. */
+.at-layer .at-counts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 1px 8px;
+}
+.at-layer .at-count {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.at-layer .at-count dd {
+  order: 1;
+  font-size: 19px;
+  text-align: right;
+}
+.at-layer .at-count dt {
+  font-size: 12.5px;
+}
+.at-layer-unknown {
+  color: var(--at-muted);
+  font-size: 12.5px;
+}
+@media (max-width: 1080px) {
+  .at-layers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .at-flow {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .at-zone[data-zone='platform'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Short lists: what waits for a person, what just happened. */
+.at-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.at-feed > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 8px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--at-border) 70%, transparent);
+  font-size: 13px;
+}
+.at-feed > li:last-child {
+  border-bottom: 0;
+}
+.at-feed-mark {
+  align-self: center;
+  color: var(--at-neutral);
+  display: inline-flex;
+}
+.at-feed > li[data-tone='success'] .at-feed-mark {
+  color: var(--at-success);
+}
+.at-feed > li[data-tone='danger'] .at-feed-mark {
+  color: var(--at-danger);
+}
+.at-feed > li[data-tone='warning'] .at-feed-mark {
+  color: var(--at-warning);
+}
+.at-feed-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.at-feed-sub {
+  grid-column: 2 / span 2;
+  color: var(--at-muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.at-feed-time {
+  color: var(--at-muted);
+  font-family: var(--at-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.at-section-foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--at-border);
+  font-size: 13px;
+}
+
+.at-chart {
+  width: 100%;
+}
+.at-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The hidden attribute wins over the display of any class (the form stays mounted behind the YAML review). */
+.atalaya [hidden] {
+  display: none !important;
+}
+
+/* Generated forms: lists of objects, the YAML review and the actions of a row */
+.at-dialog[data-wide] {
+  width: min(760px, 100%);
+}
+.at-list-item {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--at-border-strong);
+  border-radius: var(--at-radius);
+}
+.at-list-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.atalaya pre.at-yaml {
+  max-height: 50vh;
+  white-space: pre;
+  word-break: normal;
+}
+.at-row-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.at-row-actions .at-button {
+  padding: 2px 8px;
+  font-size: 12.5px;
+  min-height: 26px;
+}
+.at-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A link inside a line of text is told apart by more than its color. */
+.atalaya .at-breadcrumb a,
+.atalaya p a,
+.atalaya .at-empty a {
+  text-decoration: underline;
+}
+
+/* Network map: the controls, what is on screen in a sentence, the graph and its legend. */
+.at-graph {
+  min-width: 0;
+}
+.at-graph-controls {
+  justify-content: space-between;
+}
+.at-graph-controls .at-select {
+  max-width: min(260px, 60vw);
+}
+.at-graph-summary {
+  margin: 10px 0 6px;
+  color: var(--at-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.at-graph > .at-table-wrap {
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+}
+.at-graph-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--at-border) 70%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--at-muted);
+  font-size: 12.5px;
+}
+.at-graph-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.at-graph-legend svg {
+  flex: none;
+  color: var(--at-muted);
+}
+.at-graph-legend [data-verdict='allowed'] svg {
+  color: var(--at-allow);
+}
+.at-graph-legend [data-verdict='denied'] svg {
+  color: var(--at-deny);
+}
+
+/* Filters of a list: each field under its label, as many in a row as fit. */
+.at-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.at-filters .at-field > label {
+  color: var(--at-muted);
+  font-weight: 500;
+}
+.at-filters-actions {
+  display: flex;
+  gap: 8px;
+}
+.at-more {
+  padding: 12px;
+  text-align: center;
+  border-top: 1px solid color-mix(in srgb, var(--at-border) 70%, transparent);
+}
+/* A value and the button that acts on it, on one line while they fit. */
+.at-detail-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.at-detail-line .at-button {
+  padding: 2px 8px;
+  font-size: 12.5px;
+  min-height: 26px;
+}
+.at-dialog-body > .at-help {
+  display: block;
+  margin: 12px 0 0;
+}
+
+/*
+ * Narrow places. A table in a region narrower than most of the tables are (a phone, a tablet
+ * held upright, a column of a wide page) shows each row as a card: the cells one under the
+ * other, each after the name of its column (DataTable writes it in data-label). Wider than
+ * that, a table that still does not fit scrolls sideways inside its own region.
+ */
+@container (max-width: 720px) {
+  .at-table,
+  .at-table tbody,
+  .at-table tr,
+  .at-table td {
+    display: block;
+  }
+  .at-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .at-table tr {
+    padding: 9px 14px;
+    border-bottom: 1px solid color-mix(in srgb, var(--at-border) 70%, transparent);
+  }
+  .at-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .at-table td,
+  .at-table td:first-child {
+    position: relative;
+    min-height: 1.75em;
+    padding: 3px 0 3px calc(min(38%, 190px) + 10px);
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left !important;
+    box-shadow: none !important;
+  }
+  .at-table td::before {
+    content: attr(data-label);
+    /* Seen, not read out: the column header already names the cell (browsers without this form keep the line above). */
+    content: attr(data-label) / '';
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: min(38%, 190px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--at-muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .at-table td:first-child {
+    font-weight: 600;
+  }
+  .at-table td.at-pin,
+  .at-table tbody tr:hover td.at-pin {
+    position: relative;
+    background: none;
+  }
+  .at-table td .at-wide,
+  .at-table td.at-wide {
+    min-width: 0;
+  }
+  .at-table td .at-nowrap {
+    white-space: normal;
+  }
+  /* A badge with a long name in it (a tool, a rule) breaks rather than widen the card. */
+  .at-table td .at-badge {
+    white-space: normal;
+    border-radius: 11px;
+  }
+  .at-table td .at-row-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .atalaya {
+    padding: 12px 12px 28px;
+  }
+  .at-page-title h1 {
+    font-size: 21px;
+  }
+  /* The filters of a page take a line each, as wide as the page. */
+  .at-page-actions {
+    width: 100%;
+  }
+  .at-stats {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+  }
+  .at-stat-value {
+    font-size: 26px;
+  }
+  /* Two figures in a row leave no room for a long label on one line. */
+  .at-stat-label {
+    white-space: normal;
+    letter-spacing: 0.02em;
+  }
+  .at-section-body:not(.at-flush) {
+    padding: 12px;
+  }
+  .at-dialog-footer {
+    flex-wrap: wrap;
+  }
+}
+
+/* Choices shown as cards: the kind of a model provider, who a policy applies to. */
+.at-choices {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.at-choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+  background: var(--at-surface);
+  cursor: pointer;
+  font-weight: 400;
+}
+.at-choice:has(input:checked) {
+  border-color: var(--at-primary);
+  box-shadow: inset 0 0 0 1px var(--at-primary);
+}
+.at-choice input {
+  accent-color: var(--at-primary);
+  margin: 3px 0 0;
+  flex: none;
+}
+.at-choice > span {
+  display: grid;
+  gap: 2px;
+}
+.at-key-help p {
+  margin: 0 0 4px;
+}
+.at-key-help ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.atalaya pre.at-command {
+  margin-top: 4px;
+  color: var(--at-text);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Fields side by side that wrap on a narrow screen: the parts of a periodicity. */
+.at-inline-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+}
+.at-inline-fields > .at-field {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.at-days {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.at-days > legend {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.at-day {
+  padding: 4px 9px;
+  border: 1px solid var(--at-border-strong);
+  border-radius: var(--at-radius);
+  background: var(--at-surface);
+  font-size: 13px;
+}
+.at-day:has(input:checked) {
+  border-color: var(--at-primary);
+  background: var(--at-surface-2);
+}
+.at-schedule-preview {
+  border-top: 1px dashed var(--at-border);
+  padding-top: 8px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.at-schedule-preview p {
+  margin: 0;
+}
+.atalaya pre.at-prompt {
+  font-family: inherit;
+  font-size: 13px;
+  max-height: none;
+  overflow: visible;
+}
+.at-agent-definition {
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius);
+  background: var(--at-surface-2);
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+.at-when {
+  display: grid;
+  gap: 2px;
+}
+/* A line of explanation at the top of a flush section, above its table. */
+.at-filter-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--at-border);
+}
+.at-filter-note .at-notice {
+  margin: 0;
+}
+.at-rule .at-list-item-head {
+  margin-top: -4px;
+}
+
+/* Nothing moves for who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .atalaya *,
+  .atalaya *::before,
+  .atalaya *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

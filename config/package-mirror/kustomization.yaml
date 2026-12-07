@@ -1,0 +1,14 @@
+# The package mirror (cmd/package-mirror, docs/package-mirror.md). Part of config/default.
+# It is optional: the network providers point the sandboxes at it only while its Service
+# exists, so a platform can run without this directory.
+resources:
+- package-mirror.yaml
+# The lists, in a ConfigMap the mirror reloads when it changes. The name is fixed (no
+# content hash): editing the lists must not restart the mirror.
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+- name: atalaya-package-mirror
+  namespace: atalaya-system
+  files:
+  - packages.yaml

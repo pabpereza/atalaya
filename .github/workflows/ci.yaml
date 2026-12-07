@@ -1,0 +1,204 @@
+# Copyright 2026 Pablo Pérez. SPDX-License-Identifier: Apache-2.0
+# Part of Atalaya, developed as the Trabajo Fin de Estudios of the Grado en Ingeniería
+# Informática at UNIR (Universidad Internacional de La Rioja). Author: Pablo Pérez.
+#
+# Continuous integration: what every change must pass. The end-to-end run on a cluster
+# (kind, with the attack batteries) is apart, in e2e.yaml.
+#
+# Actions are pinned to a commit: a tag can be moved, a commit cannot. The comment next to
+# each says which release the commit is. Tool versions are those of
+# docs/arquitectura/versiones.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CONTROLLER_GEN_VERSION: v0.23.0
+  KO_VERSION: v0.19.1
+  HELM_VERSION: v4.3.1
+  NODE_VERSION: 26.9.0
+  PROMTOOL_IMAGE: quay.io/prometheus/prometheus:v3.16.0
+
+jobs:
+  dco:
+    name: DCO (commits signed off)
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+    - name: Every commit carries its author's Signed-off-by
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        # The first push of a branch has no "before": check everything that leads to it.
+        if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          hack/check-dco.sh "$HEAD"
+        else
+          hack/check-dco.sh "$BASE..$HEAD"
+        fi
+
+  go:
+    name: Go (lint, tests, generated files)
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      with:
+        go-version-file: go.mod
+    - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: ${{ env.HELM_VERSION }}
+    - name: controller-gen
+      run: go install sigs.k8s.io/controller-tools/cmd/controller-gen@"$CONTROLLER_GEN_VERSION"
+    - name: gofmt
+      run: |
+        unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+        if [ -n "$unformatted" ]; then echo "Not formatted with gofmt:"; echo "$unformatted"; exit 1; fi
+    - name: Licence header in every source file
+      run: hack/license-header.py check
+    # generate, manifests, go vet and go test. The tests include the conformance suites of
+    # SandboxProvider and NetworkProvider, the envtest-free controller tests and the chart's
+    # (hack/chartgen: up to date, helm lint, and the same objects as Kustomize; with CI set
+    # they fail instead of skipping when helm or kubectl is missing).
+    - name: make test
+      run: make test
+    - name: Generated code, CRDs, RBAC and chart are committed
+      run: |
+        go run ./hack/chartgen
+        if ! git diff --exit-code; then
+          echo "Generated files are out of date: run make generate manifests chart, and commit the result."
+          exit 1
+        fi
+    - name: Alert rules (promtool)
+      run: hack/test-alerts.sh
+
+  postgres:
+    name: Go tests against PostgreSQL (audit trail, conversations)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18.6-alpine
+        env:
+          POSTGRES_DB: atalaya
+          POSTGRES_USER: atalaya_owner
+          # A database that lives for this job only, on the runner's loopback.
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U atalaya_owner -d atalaya"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      with:
+        go-version-file: go.mod
+    # The same packages as hack/test-postgres.sh (make test-postgres), which runs them
+    # against the lab's database. Each test creates its own database and drops it.
+    - name: Tests that need a real PostgreSQL
+      env:
+        ATALAYA_TEST_POSTGRES_DSN: postgres://atalaya_owner:ci-only-not-a-secret@127.0.0.1:5432/atalaya?sslmode=disable
+      run: |
+        go test -count=1 -v ./internal/audit/... ./internal/conversation/... ./internal/connector/... | tee test.log
+        # With the DSN set nothing may be skipped for lack of a database.
+        if grep -q "is not set: run .make test-postgres." test.log; then
+          echo "PostgreSQL tests were skipped"; exit 1
+        fi
+
+  images:
+    name: Images (ko)
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      with:
+        go-version-file: go.mod
+    - uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
+      with:
+        version: ${{ env.KO_VERSION }}
+    # Every platform image, for both architectures, without pushing anywhere.
+    - name: Build
+      run: |
+        mkdir -p "$RUNNER_TEMP/images"
+        for c in operator egress-proxy pdp bff secret-sync ssh-connector http-connector package-mirror reference-agent; do
+          KO_DOCKER_REPO=atalaya.local/$c ko build ./cmd/$c --bare --tags ci --push=false \
+            --platform=linux/amd64,linux/arm64 --oci-layout-path "$RUNNER_TEMP/images/$c"
+        done
+        KO_DOCKER_REPO=atalaya.local/testbed ko build ./experiments/testbed --bare --tags ci --push=false \
+          --platform=linux/amd64,linux/arm64 --oci-layout-path "$RUNNER_TEMP/images/testbed"
+
+  helm:
+    name: Helm chart
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: ${{ env.HELM_VERSION }}
+    - name: helm lint
+      run: |
+        helm lint --strict charts/agent-platform
+        helm lint --strict charts/agent-platform --set network.provider=cilium,audit.connectors=postgres,packageMirror.enabled=true,createNamespace=true
+    - name: helm template
+      run: |
+        helm template atalaya charts/agent-platform --namespace atalaya-system --include-crds >/dev/null
+        helm template atalaya charts/agent-platform --namespace atalaya-system --include-crds \
+          --set network.provider=cilium,audit.connectors=postgres,packageMirror.enabled=true,createNamespace=true >/dev/null
+    - name: Kustomize builds
+      run: for d in default network-cilium package-mirror; do kubectl kustomize "config/$d" >/dev/null; done
+
+  web:
+    name: Web console and shared views
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+    - run: npm ci
+    - run: npm run lint
+    - run: npm run tsc
+    - run: npm test
+    - run: npm run build
+
+  plugin:
+    name: Headlamp plugin
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: npm
+        cache-dependency-path: |
+          web/package-lock.json
+          headlamp-plugin/package-lock.json
+    # The plugin mounts the views of web/packages/views: their dependencies come first.
+    - run: npm ci
+      working-directory: web
+    - run: npm ci
+      working-directory: headlamp-plugin
+    - run: npm run lint
+      working-directory: headlamp-plugin
+    - run: npm run tsc
+      working-directory: headlamp-plugin
+    - run: npm test
+      working-directory: headlamp-plugin
+    - run: npm run build
+      working-directory: headlamp-plugin

@@ -1,0 +1,10 @@
+atalaya-bff-6cff749c-pprgm                10m   77Mi   
+atalaya-egress-proxy-7fb46846ff-6vxhf     8m    68Mi   
+atalaya-gateway-658db9569-kpj8k           20m   99Mi   
+atalaya-http-connector-6dd564bfc-6nbb8    3m    62Mi   
+atalaya-operator-cc9696889-w2ljr          25m   41Mi   
+atalaya-package-mirror-7b5646d78c-rsgx2   8m    62Mi   
+atalaya-pdp-5c7d74789f-pqkzl              21m   94Mi   
+atalaya-postgres-0                        28m   88Mi   
+atalaya-secret-sync-677ddb9cb-224wl       3m    44Mi   
+atalaya-ssh-connector-744dc6c5d7-qbltc    3m    62Mi   

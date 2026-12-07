@@ -1,0 +1,14 @@
+# The gVisor agent of the lab cluster (kind has no gVisor: experiments/poc/p3-operator/agents.yaml
+# is the pair that runs anywhere). Like them, it only accepts connections on the agent port.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: gvisor-agent
+  namespace: team-sre
+spec:
+  image: curlimages/curl:8.17.0
+  command: ["nc", "-lk", "-p", "8080", "-e", "/bin/true"]
+  requirements:
+    isolation: userspace-kernel
+  warmPool:
+    replicas: 1

@@ -1,0 +1,149 @@
+# Test users for the consoles (Headlamp plugin and web console). Both sign in with
+# their own token; what each one sees and may do is decided by this RBAC alone.
+#
+#   console-viewer    reads everything Atalaya defines; changes nothing
+#   console-approver  the same, plus: decide approvals, start, cancel and delete sessions, talk to agents
+#
+#   kubectl -n headlamp create token console-viewer
+#   kubectl -n headlamp create token console-approver
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: console-viewer
+  namespace: headlamp
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: console-approver
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-console-viewer
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources:
+  - agents
+  - agentsessions
+  - toolapprovals
+  - agentpolicies
+  - policybindings
+  - budgets
+  - connectors
+  - connectorgrants
+  - modelproviders
+  - clusteregresspolicies
+  - agentschedules
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["apiextensions.k8s.io"]          # Headlamp lists CRDs to build its sidebar
+  resources: ["customresourcedefinitions"]
+  verbs: ["get", "list", "watch"]
+# The BFF, served by the API server as the aggregated API console.atalaya.dev:
+# conversations, decisions, queries and the audit trail. The BFF then checks, per namespace,
+# the permissions on agentsessions above.
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/events", "queries", "decisions", "audit"]
+  verbs: ["get", "list"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessionevents", "decisions"]
+  verbs: ["watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-console-approver
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["toolapprovals"]
+  verbs: ["patch", "update"]                   # approving is setting spec.decision
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agentsessions"]
+  # update and patch: talk to the agent and cancel the session (spec.cancelRequested, or the BFF)
+  verbs: ["create", "delete", "update", "patch"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agentschedules"]
+  # whoever may open sessions may also have them opened on a schedule
+  verbs: ["create", "delete", "update", "patch"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/messages", "sessions/cancel"]
+  verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-console-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-console-viewer
+subjects:
+- kind: ServiceAccount
+  name: console-viewer
+  namespace: headlamp
+- kind: ServiceAccount
+  name: console-approver
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-console-approver
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-console-approver
+subjects:
+- kind: ServiceAccount
+  name: console-approver
+  namespace: headlamp
+---
+# Test user that can write every Atalaya kind from the consoles (lab only).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: console-admin
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-console-admin-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-platform-admin
+subjects:
+- kind: ServiceAccount
+  name: console-admin
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-console-admin-sessions
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-session-operator
+subjects:
+- kind: ServiceAccount
+  name: console-admin
+  namespace: headlamp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-console-admin-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-console-viewer
+subjects:
+- kind: ServiceAccount
+  name: console-admin
+  namespace: headlamp

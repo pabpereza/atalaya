@@ -1,0 +1,40 @@
+# The SSH and HTTP connectors write their audit records (what they ran for an agent) to
+# PostgreSQL, like the decision service, the egress proxy and the BFF,
+# instead of only to their output.
+#
+# With it a connector fails closed on its trail: a call whose record cannot be written to the
+# database is refused, or its answer withheld if it had already run. So it needs, before it
+# is applied:
+#   - the Secret atalaya-audit-db (key "dsn") in the platform namespace, and
+#   - a NetworkPolicy of the database that lets the two connectors in.
+# deploy/lab/postgres.sh provides both. Without them every SSH and HTTP tool call is refused
+# with the reason "audit-unavailable".
+#
+# config/default includes it (and config/network-cilium with it). It is a component so that
+# an installation can leave it out (the chart's audit.connectors=log):
+#   components: [../components/connectors-audit-postgres]
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+- target: { group: apps, version: v1, kind: Deployment, name: atalaya-ssh-connector, namespace: atalaya-system }
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --audit=postgres
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: ATALAYA_AUDIT_DSN
+        valueFrom:
+          secretKeyRef: { name: atalaya-audit-db, key: dsn, optional: true }
+- target: { group: apps, version: v1, kind: Deployment, name: atalaya-http-connector, namespace: atalaya-system }
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --audit=postgres
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: ATALAYA_AUDIT_DSN
+        valueFrom:
+          secretKeyRef: { name: atalaya-audit-db, key: dsn, optional: true }

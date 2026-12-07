@@ -1,0 +1,76 @@
+# Who decided an approval.
+#
+# Approving or rejecting a tool call is setting spec.decision of its ToolApproval through the
+# Kubernetes API, so the API server is the only one that knows who did it. The first policy
+# writes that name on the object, in the annotation atalaya.dev/decided-by, in the same request
+# that sets the decision; the decision service copies it to the audit trail. The second keeps
+# the annotation honest: it can only be written by that mutation.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: atalaya-approval-decider
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["agents.tfg.dev"]
+      apiVersions: ["*"]
+      operations: ["UPDATE"]
+      resources: ["toolapprovals"]
+  matchConditions:
+  - name: sets-the-decision
+    expression: >-
+      has(object.spec.decision) && !has(oldObject.spec.decision)
+  mutations:
+  - patchType: ApplyConfiguration
+    applyConfiguration:
+      expression: >-
+        Object{metadata: Object.metadata{annotations: {"atalaya.dev/decided-by": request.userInfo.username}}}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: atalaya-approval-decider
+spec:
+  policyName: atalaya-approval-decider
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: atalaya-approval-decider
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["agents.tfg.dev"]
+      apiVersions: ["*"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["toolapprovals"]
+  variables:
+  - name: new
+    expression: >-
+      has(object.metadata.annotations) && 'atalaya.dev/decided-by' in object.metadata.annotations
+      ? object.metadata.annotations['atalaya.dev/decided-by'] : ''
+  - name: old
+    expression: >-
+      oldObject != null && has(oldObject.metadata.annotations) && 'atalaya.dev/decided-by' in oldObject.metadata.annotations
+      ? oldObject.metadata.annotations['atalaya.dev/decided-by'] : ''
+  - name: deciding
+    expression: >-
+      oldObject != null && has(object.spec.decision) && !has(oldObject.spec.decision)
+  validations:
+  - expression: >-
+      variables.deciding ? variables.new == request.userInfo.username : variables.new == variables.old
+    message: >-
+      the annotation atalaya.dev/decided-by names who set the decision and is written only by
+      the platform, when the decision is set
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: atalaya-approval-decider
+spec:
+  policyName: atalaya-approval-decider
+  validationActions: ["Deny", "Audit"]

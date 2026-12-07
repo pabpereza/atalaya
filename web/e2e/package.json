@@ -1,0 +1,16 @@
+{
+  "name": "atalaya-console-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser checks of the two consoles against a lab cluster: flows, RBAC and accessibility",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "flows": "node flows.mjs",
+    "a11y": "node a11y.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.0",
+    "playwright-core": "1.65.0"
+  }
+}

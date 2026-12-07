@@ -1,0 +1,17 @@
+Atalaya is installed in the namespace {{ .Release.Namespace }} (network provider: {{ .Values.network.provider }}).
+
+What the chart does not install, and the platform needs:
+  - agent-sandbox, and a gateway (agentgateway) for the calls to tools and models;
+  - OpenBao at {{ .Values.secretStore.openbao.address }}, for the credentials;
+{{- if eq .Values.audit.mode "postgres" }}
+  - PostgreSQL, and the Secret {{ .Values.audit.dsnSecret.name }} (key "{{ .Values.audit.dsnSecret.key }}") with its DSN.
+    Until that Secret exists every tool call and connection is DENIED: the platform fails
+    closed on its audit trail.
+{{- end }}
+{{- if not .Values.createNamespace }}
+  - the label pod-security.kubernetes.io/enforce=restricted on the namespace:
+      kubectl label namespace {{ .Release.Namespace }} pod-security.kubernetes.io/enforce=restricted
+{{- end }}
+
+  kubectl -n {{ .Release.Namespace }} get deploy
+  kubectl get crd | grep agents.tfg.dev

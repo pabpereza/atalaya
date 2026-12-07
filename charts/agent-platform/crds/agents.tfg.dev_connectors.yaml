@@ -1,0 +1,483 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: connectors.agents.tfg.dev
+spec:
+  group: agents.tfg.dev
+  names:
+    kind: Connector
+    listKind: ConnectorList
+    plural: connectors
+    singular: connector
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.type
+      name: Type
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Connector is an external service agents can use through the gateways.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              ConnectorSpec says which service the connector reaches and with which
+              credential. Who may use it is decided by ConnectorGrants.
+            properties:
+              description:
+                maxLength: 512
+                type: string
+              http:
+                description: |-
+                  HTTPConnector is a REST API. The gateway adds the credential and the
+                  grants decide which methods and paths each agent may call.
+                properties:
+                  auth:
+                    description: Auth is omitted for APIs that need no credential.
+                    properties:
+                      name:
+                        description: Name of the header or query parameter.
+                        maxLength: 128
+                        pattern: ^[A-Za-z0-9_-]+$
+                        type: string
+                      secretRef:
+                        description: |-
+                          SecretRef points at a credential. Manifests only ever carry references:
+                          the value is read by the gateways and never reaches a sandbox.
+                        properties:
+                          key:
+                            description: Key inside the secret. When empty the consumer
+                              uses its default key.
+                            maxLength: 253
+                            type: string
+                          path:
+                            description: |-
+                              Path of the secret: a path in OpenBao, or the name of a Secret in the
+                              platform namespace when the store is "kubernetes".
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          store:
+                            default: openbao
+                            description: Store that holds the secret.
+                            enum:
+                            - openbao
+                            - kubernetes
+                            type: string
+                        required:
+                        - path
+                        type: object
+                      type:
+                        default: bearer
+                        description: CredentialInjectionType is how the gateway adds
+                          a credential to a request.
+                        enum:
+                        - bearer
+                        - basic
+                        - header
+                        - query
+                        type: string
+                    required:
+                    - secretRef
+                    type: object
+                    x-kubernetes-validations:
+                    - message: name is required for, and only valid with, the header
+                        and query types
+                      rule: (self.type in ['header', 'query']) == has(self.name)
+                  baseURL:
+                    description: BaseURL of the API; requests cannot leave it.
+                    maxLength: 2048
+                    pattern: ^https?://[^\s?#]+$
+                    type: string
+                  operations:
+                    description: Operations optionally name individual calls as tools.
+                    items:
+                      description: |-
+                        HTTPOperation describes one call of the API so that it can be offered to
+                        the agent as a named tool.
+                      properties:
+                        description:
+                          maxLength: 512
+                          type: string
+                        method:
+                          description: HTTPMethod is an HTTP request method.
+                          enum:
+                          - GET
+                          - HEAD
+                          - POST
+                          - PUT
+                          - PATCH
+                          - DELETE
+                          type: string
+                        name:
+                          description: Name of the tool.
+                          maxLength: 64
+                          pattern: ^[A-Za-z0-9_.-]+$
+                          type: string
+                        path:
+                          description: Path under the base URL; "{name}" segments
+                            are parameters.
+                          maxLength: 512
+                          pattern: ^/[^\s]*$
+                          type: string
+                      required:
+                      - method
+                      - name
+                      - path
+                      type: object
+                    maxItems: 128
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                required:
+                - baseURL
+                type: object
+              mcp:
+                description: MCPConnector is a remote MCP server (streamable HTTP).
+                properties:
+                  auth:
+                    description: Auth is omitted for servers that need no credential.
+                    properties:
+                      name:
+                        description: Name of the header or query parameter.
+                        maxLength: 128
+                        pattern: ^[A-Za-z0-9_-]+$
+                        type: string
+                      secretRef:
+                        description: |-
+                          SecretRef points at a credential. Manifests only ever carry references:
+                          the value is read by the gateways and never reaches a sandbox.
+                        properties:
+                          key:
+                            description: Key inside the secret. When empty the consumer
+                              uses its default key.
+                            maxLength: 253
+                            type: string
+                          path:
+                            description: |-
+                              Path of the secret: a path in OpenBao, or the name of a Secret in the
+                              platform namespace when the store is "kubernetes".
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          store:
+                            default: openbao
+                            description: Store that holds the secret.
+                            enum:
+                            - openbao
+                            - kubernetes
+                            type: string
+                        required:
+                        - path
+                        type: object
+                      type:
+                        default: bearer
+                        description: CredentialInjectionType is how the gateway adds
+                          a credential to a request.
+                        enum:
+                        - bearer
+                        - basic
+                        - header
+                        - query
+                        type: string
+                    required:
+                    - secretRef
+                    type: object
+                    x-kubernetes-validations:
+                    - message: name is required for, and only valid with, the header
+                        and query types
+                      rule: (self.type in ['header', 'query']) == has(self.name)
+                  url:
+                    description: URL of the MCP endpoint.
+                    maxLength: 2048
+                    pattern: ^https?://[^\s]+$
+                    type: string
+                required:
+                - url
+                type: object
+              ssh:
+                description: SSHConnector runs allow-listed commands on a set of hosts.
+                properties:
+                  auth:
+                    description: SSHAuth issues a short-lived client certificate for
+                      each execution.
+                    properties:
+                      principal:
+                        description: |-
+                          Principal written in the certificate. What the principal may do on the
+                          hosts is what makes the connector read-only, not the command list.
+                        maxLength: 64
+                        minLength: 1
+                        type: string
+                      secretRef:
+                        description: SecretRef is the SSH certificate authority (signing
+                          role) in the secret store.
+                        properties:
+                          key:
+                            description: Key inside the secret. When empty the consumer
+                              uses its default key.
+                            maxLength: 253
+                            type: string
+                          path:
+                            description: |-
+                              Path of the secret: a path in OpenBao, or the name of a Secret in the
+                              platform namespace when the store is "kubernetes".
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                          store:
+                            default: openbao
+                            description: Store that holds the secret.
+                            enum:
+                            - openbao
+                            - kubernetes
+                            type: string
+                        required:
+                        - path
+                        type: object
+                      ttl:
+                        default: 5m
+                        description: TTL of each certificate.
+                        type: string
+                    required:
+                    - principal
+                    - secretRef
+                    type: object
+                  commands:
+                    description: Commands is the allow-list. Anything else is refused.
+                    items:
+                      description: |-
+                        SSHCommand allows one binary, either with a fixed argument list or with
+                        flags allowed one by one. With neither, the binary runs without arguments.
+                        Commands run without a shell and without a TTY.
+                      properties:
+                        allowedFlags:
+                          description: |-
+                            AllowedFlags are the only flags the caller may use; positional
+                            arguments are refused.
+                          items:
+                            description: SSHFlag is a flag the caller may pass to
+                              a command.
+                            properties:
+                              flag:
+                                description: Flag exactly as written on the command
+                                  line ("-u", "--since").
+                                maxLength: 64
+                                pattern: ^--?[A-Za-z0-9][A-Za-z0-9-]*$
+                                type: string
+                              value:
+                                description: |-
+                                  Value is a regular expression (RE2, anchored by the connector) that the
+                                  flag's value must match. Without it the flag takes no value.
+                                maxLength: 256
+                                type: string
+                            required:
+                            - flag
+                            type: object
+                          maxItems: 32
+                          type: array
+                          x-kubernetes-list-map-keys:
+                          - flag
+                          x-kubernetes-list-type: map
+                        args:
+                          description: |-
+                            Args is the fixed argument vector. An argument written as "{name}" is
+                            a parameter the caller fills in, validated by Params.
+                          items:
+                            maxLength: 256
+                            type: string
+                          maxItems: 32
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        binary:
+                          description: Binary name or absolute path on the host.
+                          maxLength: 256
+                          pattern: ^[A-Za-z0-9_./-]+$
+                          type: string
+                        params:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            Params maps each parameter name to the regular expression (RE2,
+                            anchored by the connector) its value must match.
+                          maxProperties: 16
+                          type: object
+                      required:
+                      - binary
+                      type: object
+                      x-kubernetes-validations:
+                      - message: args and allowedFlags are mutually exclusive
+                        rule: '!(has(self.args) && has(self.allowedFlags))'
+                      - message: params are only valid with args
+                        rule: '!has(self.params) || has(self.args)'
+                    maxItems: 64
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  env:
+                    additionalProperties:
+                      type: string
+                    description: Env is the fixed environment of every execution (for
+                      example PAGER=cat).
+                    maxProperties: 16
+                    type: object
+                  hosts:
+                    description: Hosts the connector may reach, by name or IP address.
+                    items:
+                      maxLength: 253
+                      pattern: ^[A-Za-z0-9]([A-Za-z0-9.:-]*[A-Za-z0-9])?$
+                      type: string
+                    maxItems: 64
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: set
+                  knownHosts:
+                    description: |-
+                      KnownHosts are the host public keys, in known_hosts format. Without
+                      them the connector refuses to connect.
+                    items:
+                      maxLength: 1024
+                      type: string
+                    maxItems: 128
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: set
+                  port:
+                    default: 22
+                    description: Port is a TCP port.
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                  user:
+                    description: User to log in as.
+                    maxLength: 32
+                    pattern: ^[a-z_][a-z0-9_-]*$
+                    type: string
+                required:
+                - auth
+                - commands
+                - hosts
+                - knownHosts
+                - user
+                type: object
+              type:
+                description: ConnectorType is the kind of service behind a connector.
+                enum:
+                - mcp
+                - ssh
+                - http
+                type: string
+            required:
+            - type
+            type: object
+            x-kubernetes-validations:
+            - message: type is immutable
+              rule: self.type == oldSelf.type
+            - message: mcp must be set if and only if type is mcp
+              rule: (self.type == 'mcp') == has(self.mcp)
+            - message: ssh must be set if and only if type is ssh
+              rule: (self.type == 'ssh') == has(self.ssh)
+            - message: http must be set if and only if type is http
+              rule: (self.type == 'http') == has(self.http)
+          status:
+            description: ConnectorStatus is the observed state of a Connector.
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

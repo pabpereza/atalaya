@@ -1,0 +1,31 @@
+# Cilium provider (planned, illustrative): what the operator would generate for the session sre-agent-x7k2p.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: session-sre-agent-x7k2p
+  namespace: team-sre
+spec:
+  endpointSelector:
+    matchLabels:
+      atalaya.dev/session: sre-agent-x7k2p
+  egress:
+    # 1. Platform gateways (LLM, MCP, A2A)
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: atalaya-system
+    # 2. DNS: only the allowed domains and the platform services resolve
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports: [{ port: "53", protocol: ANY }]
+          rules:
+            dns:
+              - matchName: docs.nginx.com
+              - matchPattern: "*.atalaya-system.svc.cluster.local"
+    # 3. Hosts its AgentPolicies allow (and do not deny), HTTPS only
+    - toFQDNs:
+        - matchName: docs.nginx.com
+      toPorts:
+        - ports: [{ port: "443", protocol: TCP }]

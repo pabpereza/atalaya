@@ -1,0 +1,27 @@
+# A recurring task: the agent's own definition (system prompt, model, connectors)
+# with the same user prompt every weekday morning. Each run is an AgentSession named
+# <schedule>-<minute>, owned by the schedule and labelled agents.tfg.dev/schedule. Runs are
+# single-turn: once the agent answers, the operator ends the session. They go through the
+# same grants, agent policies, budgets and approvals as a person's sessions.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSchedule
+metadata:
+  name: morning-report
+  namespace: team-sre
+spec:
+  agent: sre-agent                    # an Agent of this namespace
+  input: "Summarise the alerts of the last 24 hours and what is still open"
+  schedule: "0 8 * * 1-5"             # five-field cron, or @hourly | @daily | @weekly | @monthly
+  timeZone: Europe/Madrid             # IANA name; UTC if empty
+  concurrencyPolicy: Forbid           # Forbid (default) | Allow | Replace
+  historyLimit: 5                     # finished sessions kept (default 5)
+  limits:
+    maxDuration: 15m
+# Status written by the operator, for example:
+# status:
+#   lastScheduleTime: "2026-12-01T07:00:00Z"
+#   nextScheduleTime: "2026-12-02T07:00:00Z"
+#   lastSession: morning-report-29935140
+#   active: [morning-report-29935140]
+#   conditions:
+#   - { type: Ready, status: "True", reason: Scheduled, message: "next run at 2026-12-02T07:00:00Z" }

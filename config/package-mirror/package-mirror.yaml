@@ -1,0 +1,152 @@
+# Package mirror (cmd/package-mirror): where the agents install npm and PyPI packages from,
+# so that no AgentPolicy has to open the public registries.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atalaya-package-mirror
+  namespace: atalaya-system
+---
+# Read-only and nothing else: what it takes to tell which session a request comes from
+# (pods, claims, sessions, agents). It reads no Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-package-mirror
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agents", "agentsessions"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["extensions.agents.x-k8s.io"]
+  resources: ["sandboxclaims"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-package-mirror
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-package-mirror
+subjects:
+- kind: ServiceAccount
+  name: atalaya-package-mirror
+  namespace: atalaya-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atalaya-package-mirror
+  namespace: atalaya-system
+  labels:
+    app.kubernetes.io/name: atalaya-package-mirror
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atalaya-package-mirror
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atalaya-package-mirror
+        # The NetworkPolicy of the sandboxes selects the mirror by this label.
+        atalaya.dev/component: package-mirror
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+    spec:
+      serviceAccountName: atalaya-package-mirror
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: package-mirror
+        image: atalaya.local/package-mirror:dev
+        imagePullPolicy: IfNotPresent
+        args:
+        - --listen=:8080
+        - --metrics-bind-address=:9090
+        - --config=/etc/atalaya/package-mirror/packages.yaml
+        # Every decision is written to the audit database before it takes
+        # effect; a download that policy allows and that cannot be recorded is refused.
+        - --audit=postgres
+        env:
+        # The audit database (deploy/lab/postgres.sh). Without it, in this mode, every download is refused.
+        - name: ATALAYA_AUDIT_DSN
+          valueFrom:
+            secretKeyRef: { name: atalaya-audit-db, key: dsn, optional: true }
+        envFrom:
+        # Where the telemetry collector is (deploy/lab/observability.sh); optional.
+        - configMapRef: { name: atalaya-telemetry, optional: true }
+        ports:
+        - name: mirror
+          containerPort: 8080
+        - name: metrics
+          containerPort: 9090
+        livenessProbe:
+          httpGet: { path: /healthz, port: metrics }
+          initialDelaySeconds: 10
+        readinessProbe:
+          httpGet: { path: /readyz, port: metrics }
+          periodSeconds: 2
+        resources:
+          requests: { cpu: 20m, memory: 64Mi }
+          # The index of a large npm package is read whole to be rewritten (tens of megabytes).
+          limits: { memory: 384Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: lists
+          mountPath: /etc/atalaya/package-mirror
+          readOnly: true
+      volumes:
+      - name: lists
+        configMap:
+          name: atalaya-package-mirror
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atalaya-package-mirror
+  namespace: atalaya-system
+spec:
+  selector:
+    app.kubernetes.io/name: atalaya-package-mirror
+  ports:
+  - name: mirror
+    port: 8080
+    targetPort: mirror
+---
+# Only sandboxes (pods of an agent) may ask the mirror for packages. The mirror identifies
+# the session behind each request by the address of the pod, so nothing else has a reason
+# to call it. Its own way out stays open: it has to reach the public registries.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atalaya-package-mirror
+  namespace: atalaya-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atalaya-package-mirror
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - namespaceSelector: {}
+      podSelector:
+        matchExpressions:
+        - { key: atalaya.dev/agent, operator: Exists }
+    ports:
+    - { protocol: TCP, port: 8080 }
+  # Metrics, for whatever scrapes them.
+  - from:
+    - namespaceSelector: {}
+    ports:
+    - { protocol: TCP, port: 9090 }

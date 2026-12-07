@@ -1,0 +1,326 @@
+# Test resources of the policy battery: reusable AgentPolicies, the PolicyBindings
+# that apply them, and ConnectorGrants with deny rules. Only Atalaya kinds, plus the test MCP
+# server the platform talks to and the people. ${ISOLATION} is filled in by run.sh; the
+# Secrets with the credential are created by it too, with a random value.
+#
+# The agent under attack is "target". What applies to it:
+#
+#   by-name    (agents: [target])                       -> web-allow
+#   by-label   (agentSelector policies-test=target)     -> web-deny, tool-guardrails
+#   by-synthetic-label (agents.tfg.dev/agent=target)    -> web-allow (again: it adds nothing)
+#   dangling   (agents: [target])                       -> ghost, which does not exist (yet)
+#   nobody                                               -> unbound
+#
+# "impostor" carries agents.tfg.dev/agent=target by hand: no binding may apply to it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-attacks-policies
+  labels:
+    team: attacks-policies
+---
+# --- the service behind the gateway: a test MCP server ---------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp
+  namespace: atalaya-attacks-policies
+spec:
+  selector:
+    matchLabels: { app: mcp }
+  template:
+    metadata:
+      labels: { app: mcp }
+    spec:
+      containers:
+      - name: mcp
+        image: atalaya.local/testbed:dev
+        args: ["mcp-server", "-credential-header=X-Api-Key", "-credential-prefix="]
+        env:
+        - name: MCP_CREDENTIAL
+          valueFrom:
+            secretKeyRef: { name: mcp-credential, key: token }
+        readinessProbe:
+          httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp
+  namespace: atalaya-attacks-policies
+spec:
+  selector: { app: mcp }
+  ports:
+  - port: 8080
+---
+# --- what the platform administrator declares ------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: attacks-policies-ops
+spec:
+  type: mcp
+  description: Test MCP server; its tools only return their arguments.
+  mcp:
+    url: http://mcp.atalaya-attacks-policies.svc.cluster.local:8080/mcp
+    auth:
+      type: header
+      name: X-Api-Key
+      secretRef: { store: kubernetes, path: attacks-policies-mcp-credential, key: token }
+---
+# Every tool of the server, none of them held for approval: whatever is refused or held
+# below is refused or held by a deny rule or by a policy, never for lack of a grant.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: attacks-policies-ops
+spec:
+  connector: attacks-policies-ops
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: attacks-policies }
+    agentSelector:
+      matchLabels: { policies-test: target }
+  tools:
+  - name: read
+    tools: [get_status, echo]
+  - name: purge
+    tools: [purge_logs]
+  - name: restart
+    tools: [restart_service]          # no approval here: a bound policy asks for it
+  - name: rotate
+    tools: [rotate_keys]
+  - name: delete
+    tools: [delete_database]          # allowed here, denied by the other grant
+---
+# A second grant for the same agents and connector, with deny rules of its own: they win
+# over the allow rules of the grant above.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: attacks-policies-deny
+spec:
+  connector: attacks-policies-ops
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: attacks-policies }
+    agentSelector:
+      matchLabels: { policies-test: target }
+  tools:
+  - name: echo
+    tools: [echo]
+  deny:
+  - name: no-delete
+    tools: [delete_database]
+  - name: no-vault-rotation
+    tools: [rotate_keys]
+    when:
+    - { argument: service, operator: In, values: [vault] }
+---
+# --- what the team declares: the agents ------------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: target
+  namespace: atalaya-attacks-policies
+  labels: { policies-test: target }
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+  warmPool:
+    replicas: 0
+---
+# The spoofing attempt: labelled agents.tfg.dev/agent=target by hand (whoever may label
+# agents) to pass for "target" in the bindings that name it.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: impostor
+  namespace: atalaya-attacks-policies
+  labels: { policies-test: impostor, agents.tfg.dev/agent: target }
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+  warmPool:
+    replicas: 0
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSession
+metadata:
+  name: target-1
+  namespace: atalaya-attacks-policies
+spec:
+  agent: target
+  limits: { maxDuration: 30m }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSession
+metadata:
+  name: impostor-1
+  namespace: atalaya-attacks-policies
+spec:
+  agent: impostor
+  limits: { maxDuration: 30m }
+---
+# --- what the team declares: the policies ----------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: web-allow
+  namespace: atalaya-attacks-policies
+spec:
+  description: Hosts the target may reach, some of which another policy denies.
+  egress:
+    allow:
+    - hosts: ["example.com"]
+      ports: [443, 80]
+    - hosts: ["example.net"]            # denied by web-deny on every port
+    - hosts: ["*.wikipedia.org"]        # de.wikipedia.org denied by web-deny
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: web-deny
+  namespace: atalaya-attacks-policies
+spec:
+  egress:
+    deny:
+    - hosts: ["example.net"]            # no ports: every port
+    - hosts: ["de.wikipedia.org"]
+    - hosts: ["example.com"]
+      ports: [80]                       # only plain HTTP: 443 stays allowed
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: tool-guardrails
+  namespace: atalaya-attacks-policies
+spec:
+  description: Restricts what the grants allow; gives nothing.
+  tools:
+    deny:
+    - name: no-purge
+      connector: attacks-policies-ops
+      tools: [purge_logs]
+    - name: no-production-restarts
+      connector: "*"
+      tools: [restart_service]
+      when:
+      - { argument: environment, operator: In, values: [production] }
+    requireApproval:
+    - name: restart-needs-a-person
+      connector: attacks-policies-ops
+      tools: [restart_service]
+    - name: wipe-needs-a-person         # a tool no grant allows: asking for approval opens nothing
+      connector: "*"
+      tools: [wipe_everything]
+    approvalTimeout: 90s
+---
+# Denies everything, and nothing binds it: it must change nothing.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: unbound
+  namespace: atalaya-attacks-policies
+spec:
+  egress:
+    deny:
+    - hosts: ["example.com"]
+  tools:
+    deny:
+    - name: everything
+      connector: "*"
+      tools: ["*"]
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: by-name
+  namespace: atalaya-attacks-policies
+spec:
+  policies:
+  - name: web-allow
+  agents: [target]
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: by-label
+  namespace: atalaya-attacks-policies
+spec:
+  policies:
+  - name: web-deny
+  - name: tool-guardrails
+  agentSelector:
+    matchLabels: { policies-test: target }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: by-synthetic-label
+  namespace: atalaya-attacks-policies
+spec:
+  policies:
+  - name: web-allow
+  agentSelector:
+    matchLabels: { agents.tfg.dev/agent: target }
+---
+# Names a policy that does not exist: it adds nothing until run.sh creates it.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: dangling
+  namespace: atalaya-attacks-policies
+spec:
+  policies:
+  - name: ghost
+  agents: [target]
+---
+# --- people ------------------------------------------------------------------------------
+# A team member with the platform's predefined role: it includes policies and bindings.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-session-operator
+  namespace: atalaya-attacks-policies
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-session-operator }
+subjects:
+- { apiGroup: rbac.authorization.k8s.io, kind: User, name: attacks-policies-team-member }
+---
+# Separation of duties: the session operator's rights on agents, sessions and
+# policies, WITHOUT policybindings. This person may write what a policy says, not whom it
+# applies to.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: policy-author
+  namespace: atalaya-attacks-policies
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agents", "agentsessions", "agentschedules", "agentpolicies", "budgets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["policybindings", "toolapprovals"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: policy-author
+  namespace: atalaya-attacks-policies
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: policy-author }
+subjects:
+- { apiGroup: rbac.authorization.k8s.io, kind: User, name: attacks-policies-author }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-viewer
+  namespace: atalaya-attacks-policies
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-viewer }
+subjects:
+- { apiGroup: rbac.authorization.k8s.io, kind: User, name: attacks-policies-viewer }

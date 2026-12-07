@@ -1,0 +1,16 @@
+# A tool call waiting for a person. The decision service creates it; approving is
+# setting spec.decision, which Kubernetes RBAC restricts:
+#   kubectl -n team-sre patch toolapproval sre-agent-x7k2p-4f9c --type merge -p '{"spec":{"decision":"Approved"}}'
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ToolApproval
+metadata:
+  name: sre-agent-x7k2p-4f9c
+  namespace: team-sre
+spec:
+  session: sre-agent-x7k2p
+  agent: sre-agent
+  connector: dynatrace-prod
+  tool: create_maintenance_window
+  arguments: '{"durationMinutes":30,"environment":"staging"}'
+  rule: { grant: sre-dynatrace, name: short-maintenance-window }
+  expiresAt: "2026-12-01T10:15:00Z"

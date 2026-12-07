@@ -1,0 +1,58 @@
+# Package lists of the platform's mirror (cmd/package-mirror): what the agents may not
+# install, and optionally the only things they may.
+#
+# THIS IS AN EXAMPLE, NOT A FEED. It names a handful of well-known malicious releases so
+# that the mirror has something to refuse out of the box and the attack battery something
+# to try (experiments/attacks/supply-chain). A real installation generates this file from a
+# maintained source, such as the OpenSSF malicious-packages dataset (OSV format,
+# https://github.com/ossf/malicious-packages), and keeps it up to date.
+#
+# Format, per ecosystem ("npm", "pypi"):
+#   deny:   packages that are refused. A denial wins over the allow-list.
+#   allow:  when it has entries, ONLY these may be installed (everything else is refused).
+# Each entry: "name" (as the registry names it; PyPI names are compared as PEP 503 says),
+# "versions" (exact; none, or "*": every version) and "reason" (shown with the refusal).
+# The mirror reloads the file when it changes.
+npm:
+  deny:
+  - name: event-stream
+    versions: ["3.3.6"]
+    reason: "pulled in the flatmap-stream backdoor that stole wallet keys (November 2018)"
+  - name: flatmap-stream
+    reason: "malicious package behind the event-stream incident (November 2018)"
+  - name: ua-parser-js
+    versions: ["0.7.29", "0.8.0", "1.0.0"]
+    reason: "hijacked releases with a cryptominer and a password stealer (October 2021)"
+  - name: coa
+    versions: ["2.0.3", "2.0.4", "2.1.1", "2.1.3", "3.0.1", "3.1.3"]
+    reason: "hijacked releases with a credential stealer (November 2021)"
+  - name: rc
+    versions: ["1.2.9", "1.3.9", "2.3.9"]
+    reason: "hijacked releases with a credential stealer (November 2021)"
+  - name: node-ipc
+    versions: ["10.1.1", "10.1.2"]
+    reason: "protestware that overwrote files depending on the machine's location (March 2022)"
+  - name: crossenv
+    reason: "typosquat of cross-env that sent environment variables to its author (August 2017)"
+  - name: chalk
+    versions: ["5.6.1"]
+    reason: "release published from a phished maintainer account, with a crypto-wallet hijacker (September 2025)"
+  - name: debug
+    versions: ["4.4.2"]
+    reason: "release published from a phished maintainer account, with a crypto-wallet hijacker (September 2025)"
+  # allow: []       # e.g. "- name: left-pad" to let the agents install nothing else
+
+pypi:
+  deny:
+  - name: ctx
+    versions: ["0.1.2", "0.2.2", "0.2.6"]
+    reason: "releases published after the project was taken over; they sent environment variables to a remote server (May 2022). 0.1.2 was replaced in place, so it is denied too"
+  - name: colourama
+    reason: "typosquat of colorama with a clipboard hijacker (2018)"
+  - name: python3-dateutil
+    reason: "typosquat of python-dateutil that stole SSH and GPG keys (December 2019)"
+  - name: jeIlyfish
+    reason: "typosquat of jellyfish (capital I for l) that stole SSH and GPG keys (December 2019)"
+  - name: ultralytics
+    versions: ["8.3.41", "8.3.42", "8.3.45", "8.3.46"]
+    reason: "releases built by a compromised pipeline, with a cryptominer (December 2024)"

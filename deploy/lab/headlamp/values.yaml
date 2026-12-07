@@ -1,0 +1,14 @@
+# Headlamp in the lab with the Atalaya plugin mounted from a ConfigMap (built from headlamp-plugin/).
+config:
+  pluginsDir: /headlamp/plugins
+volumes:
+- name: atalaya-plugin
+  configMap:
+    name: headlamp-plugin-atalaya
+volumeMounts:
+- name: atalaya-plugin
+  mountPath: /headlamp/plugins/atalaya
+  readOnly: true
+# The chart binds cluster-admin to its own ServiceAccount by default; users log in with their own tokens instead.
+clusterRoleBinding:
+  create: false

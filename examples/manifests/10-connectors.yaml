@@ -1,0 +1,124 @@
+# Connectors and grants (cluster scope), managed by the platform administrator.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: dynatrace-prod
+spec:
+  type: mcp
+  description: Dynatrace production tenant
+  mcp:
+    url: https://mcp.dynatrace.example/mcp
+    auth:
+      type: header
+      name: Api-Token
+      secretRef: { store: openbao, path: platform/connectors/dynatrace-prod }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: sre-dynatrace
+spec:
+  connector: dynatrace-prod
+  subjects:                          # matching ONE subject is enough (logical OR)
+  - namespaceSelector:
+      matchLabels: { team: sre }
+    agentSelector:
+      matchLabels: { role: responder }
+  - agentSelector:                   # any namespace: by agent label only
+      matchLabels: { app: incident-responder }
+  tools:
+  - name: read
+    tools: [query_metrics, get_problems]
+  - name: short-maintenance-window
+    tools: [create_maintenance_window]
+    when:
+    - { argument: durationMinutes, operator: LessOrEqual, values: ["60"] }
+    - { argument: environment, operator: In, values: [staging, production] }
+    requireApproval: true
+  approvalTimeout: 10m
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: ssh-staging
+spec:
+  type: ssh                          # offered to the agent as the MCP tool "exec"
+  ssh:
+    hosts: ["web-01.staging", "web-02.staging"]
+    user: agent
+    auth:
+      secretRef: { store: openbao, path: ssh-client-signer/sign/agent-readonly }
+      principal: agent-readonly
+      ttl: 5m
+    knownHosts:
+    - "web-01.staging ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEKEYEXAMPLEKEYEXAMPLEKEYEXAMPLEKEY0001"
+    - "web-02.staging ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEKEYEXAMPLEKEYEXAMPLEKEYEXAMPLEKEY0002"
+    env: { SYSTEMD_PAGER: "", PAGER: cat }
+    commands:                        # no shell and no TTY: argv is passed as it is
+    - binary: systemctl
+      args: ["status", "{unit}"]
+      params: { unit: "[a-z0-9@._-]+\\.service" }
+    - binary: journalctl
+      allowedFlags:                  # nothing like --vacuum-* or --rotate
+      - { flag: "-u", value: "[a-z0-9@._-]+" }
+      - { flag: "-n", value: "[0-9]{1,4}" }
+      - { flag: "--since", value: "[0-9a-z: -]+" }
+      - { flag: "--no-pager" }
+    - binary: df
+      args: ["-h"]
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: sre-ssh
+spec:
+  connector: ssh-staging
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: sre }
+  tools:
+  - name: exec
+    tools: [exec]
+---
+# HTTP API connector (Should): the agent calls a REST API through the gateway, which adds
+# the credential and authorizes by method and path.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: github-api
+spec:
+  type: http
+  http:
+    baseURL: https://api.github.com
+    auth:
+      type: bearer
+      secretRef: { store: openbao, path: platform/connectors/github-api }
+    operations:                      # each operation can be offered as a named tool
+    - name: get_issue
+      method: GET
+      path: "/repos/{owner}/{repo}/issues/{number}"
+    - name: create_issue_comment
+      method: POST
+      path: "/repos/{owner}/{repo}/issues/{number}/comments"
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: sre-github
+spec:
+  connector: github-api
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: sre }
+  http:
+  - name: read-org-repos
+    methods: [GET]
+    paths: ["/repos/my-org/**"]      # only the organization's repositories
+  - name: comment-on-issues
+    methods: [POST]
+    paths: ["/repos/my-org/*/issues/*/comments"]
+    requireApproval: true
+  deny:                              # wins over every allow rule, of this grant or any other
+  - name: no-vault-repository
+    methods: [GET, POST]
+    paths: ["/repos/my-org/vault/**"]

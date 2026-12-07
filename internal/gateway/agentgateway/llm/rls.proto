@@ -1,0 +1,47 @@
+// The subset of Envoy's rate limit service protocol (envoy/service/ratelimit/v3/rls.proto and
+// envoy/extensions/common/ratelimit/v3/ratelimit.proto, Apache License 2.0) that agentgateway
+// v1.7.0 uses to report token usage. Field numbers and the service name are Envoy's; the
+// messages of the descriptor live in this package to keep the file self-contained, which
+// does not change the wire format.
+syntax = "proto3";
+
+package envoy.service.ratelimit.v3;
+
+service RateLimitService {
+  rpc ShouldRateLimit(RateLimitRequest) returns (RateLimitResponse);
+}
+
+message RateLimitRequest {
+  string domain = 1;
+  repeated RateLimitDescriptor descriptors = 2;
+  // Cost of the request, for descriptors that carry none of their own.
+  uint32 hits_addend = 3;
+}
+
+message RateLimitDescriptor {
+  message Entry {
+    string key = 1;
+    string value = 2;
+  }
+  repeated Entry entries = 1;
+  reserved 2; // limit override, not used
+  // google.protobuf.UInt64Value on the wire.
+  UInt64Value hits_addend = 3;
+}
+
+message UInt64Value {
+  uint64 value = 1;
+}
+
+message RateLimitResponse {
+  enum Code {
+    UNKNOWN = 0;
+    OK = 1;
+    OVER_LIMIT = 2;
+  }
+  message DescriptorStatus {
+    Code code = 1;
+  }
+  Code overall_code = 1;
+  repeated DescriptorStatus statuses = 2;
+}

@@ -1,0 +1,12 @@
+resources:
+- agents.tfg.dev_agentpolicies.yaml
+- agents.tfg.dev_agents.yaml
+- agents.tfg.dev_agentschedules.yaml
+- agents.tfg.dev_agentsessions.yaml
+- agents.tfg.dev_budgets.yaml
+- agents.tfg.dev_clusteregresspolicies.yaml
+- agents.tfg.dev_connectorgrants.yaml
+- agents.tfg.dev_connectors.yaml
+- agents.tfg.dev_modelproviders.yaml
+- agents.tfg.dev_policybindings.yaml
+- agents.tfg.dev_toolapprovals.yaml

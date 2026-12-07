@@ -1,0 +1,112 @@
+# Copyright 2026 Pablo Pérez. SPDX-License-Identifier: Apache-2.0
+# Part of Atalaya, developed as the Trabajo Fin de Estudios of the Grado en Ingeniería
+# Informática at UNIR (Universidad Internacional de La Rioja). Author: Pablo Pérez.
+#
+# End to end on kind: the whole platform with the STANDARD network provider (kindnet
+# enforces NetworkPolicy), and the attack batteries that do not need gVisor.
+#
+# What runs here, with ISOLATION=container (runc):
+#   attacks-egress   the network layer: NetworkPolicy, egress proxy, DNS (standard provider)
+#   attacks-tools    gateway, decision service, grants, approvals, credentials, tokens
+#   attacks-ssh      the SSH connector
+#   attacks-http     the HTTP connector
+#   attacks-llm      the model route and the budgets
+#   attacks-schedule schedules: @every, other namespaces, faked runs, grants of a run
+#   attacks-policies AgentPolicy and PolicyBinding: deny wins, approvals, binding rights, spoofing
+# What does not, and why:
+#   - anything with ISOLATION=userspace-kernel (gVisor): kind's nodes have no runsc. The
+#     batteries are the same; the lab runs them with gVisor.
+#   - NETWORK_PROVIDER=cilium: needs Cilium as the CNI (the lab has it).
+#   - the container-escape scenarios and the layered ablation (experiments/ablation), which
+#     are about the runtime and take hours.
+#   - e2e-session and the scalability experiment: they need the observability stack and
+#     KWOK; run in the lab.
+#   - attacks-supply-chain: it installs real packages from the public registries through
+#     the package mirror, and changes the mirror's lists for the run; run in the lab.
+#
+# NOT RUN YET: this workflow was written before the repository was published and has never
+# executed. The lab scripts it reuses are written for any cluster, but the first run on
+# kind is the one that will tell.
+name: E2E (kind)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KIND_VERSION: v0.33.0
+  KO_VERSION: v0.19.1
+  HELM_VERSION: v4.3.1
+  AGENT_SANDBOX_VERSION: v1.0.10
+  COMPONENTS: operator egress-proxy pdp bff secret-sync ssh-connector http-connector package-mirror
+
+jobs:
+  kind:
+    name: Platform on kind, standard network provider
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      with:
+        go-version-file: go.mod
+    - uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
+      with:
+        version: ${{ env.KO_VERSION }}
+    - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: ${{ env.HELM_VERSION }}
+    - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+      with:
+        version: ${{ env.KIND_VERSION }}
+        cluster_name: atalaya
+
+    - name: Images into the cluster
+      run: |
+        for c in $COMPONENTS reference-agent; do
+          KO_DOCKER_REPO="atalaya.local/$c" ko build "./cmd/$c" --bare --tags dev --push=false \
+            --platform=linux/amd64 --tarball "$RUNNER_TEMP/$c.tar"
+          kind load image-archive "$RUNNER_TEMP/$c.tar" --name atalaya
+        done
+        KO_DOCKER_REPO=atalaya.local/testbed ko build ./experiments/testbed --bare --tags dev --push=false \
+          --platform=linux/amd64 --tarball "$RUNNER_TEMP/testbed.tar"
+        kind load image-archive "$RUNNER_TEMP/testbed.tar" --name atalaya
+
+    - name: agent-sandbox, the gateway and the secret store
+      run: |
+        kubectl apply --server-side -f "https://github.com/kubernetes-sigs/agent-sandbox/releases/download/${AGENT_SANDBOX_VERSION}/sandbox-with-extensions.yaml"
+        kubectl -n agent-sandbox-system rollout status deploy/agent-sandbox-controller --timeout=180s
+        deploy/lab/agentgateway.sh
+        deploy/lab/openbao.sh
+
+    # The same manifests the lab installs (make deploy), with the standard provider.
+    - name: The platform
+      run: |
+        kubectl apply --server-side -k config/default
+        deploy/lab/postgres.sh
+        for c in $COMPONENTS; do kubectl -n atalaya-system rollout restart "deploy/atalaya-$c"; done
+        for c in $COMPONENTS; do kubectl -n atalaya-system rollout status "deploy/atalaya-$c" --timeout=180s; done
+
+    - name: Attack batteries (runc)
+      env:
+        ISOLATION: container
+      run: make attacks
+
+    - name: What was running, if it failed
+      if: failure()
+      run: |
+        kubectl get pods -A -o wide
+        kubectl get agents,agentsessions -A
+        for c in $COMPONENTS; do
+          echo "::group::atalaya-$c"; kubectl -n atalaya-system logs "deploy/atalaya-$c" --tail=200 || true; echo "::endgroup::"
+        done
+        kubectl get events -A --sort-by=.lastTimestamp | tail -60

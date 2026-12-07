@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 800" width="1240" height="800" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"><defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs><rect width="1240" height="800" fill="#ffffff"/>
+<text x="30" y="38" font-size="20" font-weight="700" fill="#1b2330">Arquitectura del plano de control: consolas, BFF y operador</text>
+<text x="30" y="60" font-size="13" font-weight="400" fill="#4a5568">Lo que se programa en el TFG y cómo se conecta con lo que se reutiliza</text>
+<rect x="980" y="24" width="16" height="13" rx="3" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="1004" y="35" font-size="12" font-weight="400" fill="#1b2330">Lo construye el TFG</text>
+<rect x="980" y="46" width="16" height="13" rx="3" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="1004" y="57" font-size="12" font-weight="400" fill="#1b2330">Se reutiliza (open source)</text>
+<rect x="30" y="100" width="270" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="165.0" y="119.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">kubectl agents</text>
+<text x="165.0" y="134.0" text-anchor="middle" font-size="10.5" fill="#4a5568">plugin de kubectl para sesiones</text>
+<rect x="30" y="152" width="270" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="165.0" y="171.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">kubectl / Flux</text>
+<text x="165.0" y="186.0" text-anchor="middle" font-size="10.5" fill="#4a5568">manifiestos como código</text>
+<rect x="380" y="90" width="520" height="134" rx="8" fill="#f4f8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="640.0" y="109" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2330">Consolas</text>
+<rect x="395" y="118" width="240" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="515.0" y="137.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Consola web propia</text>
+<text x="515.0" y="152.0" text-anchor="middle" font-size="10.5" fill="#4a5568">armazón e inicio de sesión</text>
+<rect x="645" y="118" width="240" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="765.0" y="137.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Plugin de Headlamp</text>
+<text x="765.0" y="152.0" text-anchor="middle" font-size="10.5" fill="#4a5568">armazón; autenticación de Headlamp</text>
+<rect x="395" y="170" width="490" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="640.0" y="189.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Vistas compartidas (React + TypeScript + ECharts)</text>
+<text x="640.0" y="204.0" text-anchor="middle" font-size="10.5" fill="#4a5568">Inicio · Sesiones · Aprobaciones · Agentes · Conectores · Seguridad · Red · Consumo · Auditoría</text>
+<rect x="30" y="270" width="270" height="130" rx="8" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+<text x="165.0" y="289" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2330">API server de Kubernetes</text>
+<rect x="45" y="300" width="240" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="165.0" y="319.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">CRDs de la plataforma</text>
+<text x="165.0" y="334.0" text-anchor="middle" font-size="10.5" fill="#4a5568">9 tipos; validación OpenAPI y CEL</text>
+<rect x="45" y="350" width="240" height="40" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="165.0" y="367.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">RBAC de Kubernetes</text>
+<text x="165.0" y="382.0" text-anchor="middle" font-size="10.5" fill="#4a5568">decide qué hace cada usuario</text>
+<rect x="380" y="270" width="520" height="130" rx="8" fill="#f4f8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="640.0" y="289" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2330">BFF (Go)</text>
+<text x="640.0" y="304" text-anchor="middle" font-size="10.5" fill="#4a5568">actúa siempre con las credenciales del usuario</text>
+<rect x="395" y="315" width="118" height="60" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="454.0" y="342.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Stream SSE</text>
+<text x="454.0" y="357.0" text-anchor="middle" font-size="10.5" fill="#4a5568">estado y eventos</text>
+<rect x="519" y="315" width="118" height="60" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="578.0" y="342.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Sesiones A2A</text>
+<text x="578.0" y="357.0" text-anchor="middle" font-size="10.5" fill="#4a5568">mensajes al agente</text>
+<rect x="643" y="315" width="118" height="60" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="702.0" y="342.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Consultas</text>
+<text x="702.0" y="357.0" text-anchor="middle" font-size="10.5" fill="#4a5568">predefinidas</text>
+<rect x="767" y="315" width="118" height="60" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="826.0" y="342.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Auditoría</text>
+<text x="826.0" y="357.0" text-anchor="middle" font-size="10.5" fill="#4a5568">escritura confirmada</text>
+<rect x="940" y="270" width="270" height="38" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="1075.0" y="286.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Ruta A2A de agentgateway</text>
+<text x="1075.0" y="301.0" text-anchor="middle" font-size="10.5" fill="#4a5568">hacia el agente en su sandbox</text>
+<rect x="940" y="316" width="270" height="38" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="1075.0" y="332.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Prometheus · Loki · Tempo</text>
+<text x="1075.0" y="347.0" text-anchor="middle" font-size="10.5" fill="#4a5568">métricas, logs y trazas</text>
+<rect x="940" y="362" width="270" height="38" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="1075.0" y="378.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">PostgreSQL</text>
+<text x="1075.0" y="393.0" text-anchor="middle" font-size="10.5" fill="#4a5568">auditoría append-only</text>
+<line x1="165" y1="196" x2="165" y2="268" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<line x1="640" y1="224" x2="640" y2="268" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<text x="812" y="250" text-anchor="middle" font-size="10.5" fill="#374151">SSE y consultas (web: directo · plugin: vía API server)</text>
+<line x1="300" y1="335" x2="378" y2="335" stroke="#374151" stroke-width="1.6" marker-end="url(#f)" marker-start="url(#f)"/>
+<text x="339" y="327" text-anchor="middle" font-size="10.5" fill="#374151">watches</text>
+<line x1="900" y1="289" x2="938" y2="289" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<line x1="900" y1="335" x2="938" y2="335" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<line x1="900" y1="381" x2="938" y2="381" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="30" y="460" width="1180" height="180" rx="8" fill="#f4f8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="620.0" y="479" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2330">Operador (Go, controller-runtime)</text>
+<text x="620.0" y="494" text-anchor="middle" font-size="10.5" fill="#4a5568">un controlador por tipo; los CRDs no llevan nada específico de un proveedor</text>
+<line x1="165" y1="400" x2="165" y2="458" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<text x="232" y="433" text-anchor="middle" font-size="10.5" fill="#374151">observa y reconcilia</text>
+<rect x="45" y="504" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="157.0" y="523.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Agent</text>
+<text x="157.0" y="538.0" text-anchor="middle" font-size="10.5" fill="#4a5568">imagen, aislamiento y pool</text>
+<rect x="277" y="504" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="389.0" y="523.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">AgentSession</text>
+<text x="389.0" y="538.0" text-anchor="middle" font-size="10.5" fill="#4a5568">ciclo de vida y aprobaciones</text>
+<rect x="509" y="504" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="621.0" y="523.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Connector · ConnectorGrant</text>
+<text x="621.0" y="538.0" text-anchor="middle" font-size="10.5" fill="#4a5568">herramientas y permisos</text>
+<rect x="741" y="504" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="853.0" y="523.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">AgentPolicy · PolicyBinding</text>
+<text x="853.0" y="538.0" text-anchor="middle" font-size="10.5" fill="#4a5568">red y herramientas: permitir y denegar</text>
+<rect x="973" y="504" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="1085.0" y="523.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Budget · ModelProvider</text>
+<text x="1085.0" y="538.0" text-anchor="middle" font-size="10.5" fill="#4a5568">modelos y límites de coste</text>
+<rect x="45" y="582" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="157.0" y="601.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">SandboxProvider</text>
+<text x="157.0" y="616.0" text-anchor="middle" font-size="10.5" fill="#4a5568">interfaz + agent-sandbox</text>
+<rect x="277" y="582" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="389.0" y="601.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Identidad de la sesión</text>
+<text x="389.0" y="616.0" text-anchor="middle" font-size="10.5" fill="#4a5568">ServiceAccount y audiencia</text>
+<rect x="509" y="582" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="621.0" y="601.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Traductor de gateway</text>
+<text x="621.0" y="616.0" text-anchor="middle" font-size="10.5" fill="#4a5568">rutas, backends, credenciales</text>
+<rect x="741" y="582" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="853.0" y="601.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">NetworkProvider</text>
+<text x="853.0" y="616.0" text-anchor="middle" font-size="10.5" fill="#4a5568">estándar · Cilium</text>
+<rect x="973" y="582" width="224" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="1085.0" y="601.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Generador de políticas</text>
+<text x="1085.0" y="616.0" text-anchor="middle" font-size="10.5" fill="#4a5568">reglas por herramienta</text>
+<text x="45" y="572" font-size="10.5" font-weight="400" fill="#4a5568">Controladores (arriba) y traducción a la infraestructura (abajo)</text>
+<rect x="45" y="690" width="224" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="157.0" y="709.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">agent-sandbox</text>
+<text x="157.0" y="724.0" text-anchor="middle" font-size="10.5" fill="#4a5568">SandboxClaim · WarmPool</text>
+<line x1="157" y1="640" x2="157" y2="688" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="277" y="690" width="224" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="389.0" y="709.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Kubernetes</text>
+<text x="389.0" y="724.0" text-anchor="middle" font-size="10.5" fill="#4a5568">token proyectado en el pod</text>
+<line x1="389" y1="640" x2="389" y2="688" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="509" y="690" width="224" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="621.0" y="709.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">agentgateway</text>
+<text x="621.0" y="724.0" text-anchor="middle" font-size="10.5" fill="#4a5568">LLM · MCP · A2A</text>
+<line x1="621" y1="640" x2="621" y2="688" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="741" y="690" width="224" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="853.0" y="709.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Red del clúster</text>
+<text x="853.0" y="724.0" text-anchor="middle" font-size="10.5" fill="#4a5568">NetworkPolicy · proxy · DNS</text>
+<line x1="853" y1="640" x2="853" y2="688" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="973" y="690" width="224" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="1085.0" y="709.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">OPA</text>
+<text x="1085.0" y="724.0" text-anchor="middle" font-size="10.5" fill="#4a5568">decide cada llamada</text>
+<line x1="1085" y1="640" x2="1085" y2="688" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<text x="30" y="772" font-size="11.5" font-weight="400" fill="#4a5568">Las dos consolas montan las mismas vistas y hablan con el mismo BFF. El operador solo usa agent-sandbox y la red a través de SandboxProvider y NetworkProvider.</text>
+</svg>

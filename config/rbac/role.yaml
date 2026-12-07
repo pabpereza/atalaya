@@ -1,0 +1,139 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-operator
+rules:
+- nonResourceURLs:
+  - /.well-known/openid-configuration
+  - /openid/v1/jwks
+  verbs:
+  - get
+- apiGroups:
+  - ""
+  resources:
+  - namespaces
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+- apiGroups:
+  - ""
+  resources:
+  - serviceaccounts
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - agents.tfg.dev
+  resources:
+  - agentpolicies
+  - agents
+  - agentschedules
+  - budgets
+  - clusteregresspolicies
+  - connectorgrants
+  - connectors
+  - modelproviders
+  - policybindings
+  - toolapprovals
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - agents.tfg.dev
+  resources:
+  - agentpolicies/status
+  - agents/status
+  - agentschedules/status
+  - agentsessions/status
+  - clusteregresspolicies/status
+  - connectorgrants/status
+  - connectors/status
+  - modelproviders/status
+  - policybindings/status
+  - toolapprovals/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - agents.tfg.dev
+  resources:
+  - agentsessions
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - watch
+- apiGroups:
+  - extensions.agents.x-k8s.io
+  resources:
+  - sandboxclaims
+  - sandboxtemplates
+  - sandboxwarmpools
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: atalaya-operator
+  namespace: atalaya-system
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - services
+  verbs:
+  - get
+- apiGroups:
+  - agentgateway.dev
+  resources:
+  - agentgatewaybackends
+  - agentgatewayparameters
+  - agentgatewaypolicies
+  verbs:
+  - create
+  - delete
+  - get
+  - patch
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - gateways
+  verbs:
+  - create
+  - delete
+  - get
+  - patch
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch

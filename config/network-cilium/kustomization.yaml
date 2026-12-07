@@ -1,0 +1,28 @@
+# The platform with the Cilium network provider instead of the standard one:
+# config/default, plus what the operator needs to write Cilium policies, and its flag.
+#
+#   kubectl apply --server-side -k config/network-cilium
+#
+# Needs Cilium as the CNI. To go back to the standard provider, apply config/default and
+# remove what this provider generated: hack/network-provider.sh standard does both.
+resources:
+- ../default
+- rbac.yaml
+patches:
+- target: { group: apps, version: v1, kind: Deployment, name: atalaya-operator, namespace: atalaya-system }
+  # "test" makes the build fail, instead of patching another argument, if the operator's
+  # arguments are ever reordered in config/manager.
+  patch: |-
+    - op: test
+      path: /spec/template/spec/containers/0/args/3
+      value: --network-provider=standard
+    - op: replace
+      path: /spec/template/spec/containers/0/args/3
+      value: --network-provider=cilium
+# With this provider there is no egress proxy to log the connections: the Network view of
+# the consoles reads Hubble's flows instead (docs/network-providers.md, "Hubble").
+- target: { group: apps, version: v1, kind: Deployment, name: atalaya-bff, namespace: atalaya-system }
+  patch: |-
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --network-source=hubble

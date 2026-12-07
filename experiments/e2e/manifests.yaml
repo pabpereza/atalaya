@@ -1,0 +1,220 @@
+# Resources of the session test (session.sh): only Atalaya kinds, a test MCP server behind
+# the gateway and two test users. Everything under test (sandbox, routes, approvals,
+# conversation, audit records, traces) is produced by the platform.
+# ${ISOLATION} is filled in by session.sh; the Secrets with the credential are created by it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-e2e
+  labels:
+    team: e2e
+---
+# A second namespace, with a user who may read it and nothing else.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-e2e-other
+---
+# --- the service behind the gateway: a test MCP server that needs a credential -----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp
+  namespace: atalaya-e2e
+spec:
+  selector:
+    matchLabels: { app: mcp }
+  template:
+    metadata:
+      labels: { app: mcp }
+    spec:
+      containers:
+      - name: mcp
+        image: atalaya.local/testbed:dev
+        args: ["mcp-server", "-credential-header=X-Api-Key", "-credential-prefix="]
+        env:
+        - name: MCP_CREDENTIAL
+          valueFrom:
+            secretKeyRef: { name: mcp-credential, key: token }
+        readinessProbe:
+          httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp
+  namespace: atalaya-e2e
+spec:
+  selector: { app: mcp }
+  ports:
+  - port: 8080
+---
+# A test model (OpenAI-compatible) that needs an API key, for the agent in LLM mode. What it
+# answers is written in the prompt (experiments/testbed/llm_tools.go), so the run is repeatable.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm
+  namespace: atalaya-e2e
+spec:
+  selector:
+    matchLabels: { app: llm }
+  template:
+    metadata:
+      labels: { app: llm }
+    spec:
+      containers:
+      - name: llm
+        image: atalaya.local/testbed:dev
+        args: ["llm"]
+        env:
+        - name: LLM_API_KEY
+          valueFrom:
+            secretKeyRef: { name: llm-key, key: apiKey }
+        readinessProbe:
+          httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm
+  namespace: atalaya-e2e
+spec:
+  selector: { app: llm }
+  ports:
+  - port: 8080
+---
+# --- what the platform administrator declares --------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ModelProvider
+metadata:
+  name: e2e-llm
+spec:
+  type: openai-compatible
+  url: http://llm.atalaya-e2e.svc.cluster.local:8080/v1
+  auth:
+    secretRef: { store: kubernetes, path: e2e-llm-key, key: apiKey }
+  models:
+  - name: test-model
+    priceEURPerMTokens: { input: "1", output: "2" }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: e2e-ops
+spec:
+  type: mcp
+  description: Test MCP server; its tools only return their arguments.
+  mcp:
+    url: http://mcp.atalaya-e2e.svc.cluster.local:8080/mcp
+    auth:
+      type: header
+      name: X-Api-Key
+      secretRef: { store: kubernetes, path: e2e-mcp-credential, key: token }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: e2e-ops
+spec:
+  connector: e2e-ops
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: e2e }
+    agentSelector:
+      matchLabels: { e2e: reference }
+  tools:
+  - name: read
+    tools: [get_status, echo]
+  - name: restart-with-approval
+    tools: [restart_service]
+    requireApproval: true
+  approvalTimeout: 5m
+---
+# --- what the team declares ---------------------------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: reference
+  namespace: atalaya-e2e
+  labels: { e2e: reference }
+spec:
+  image: atalaya.local/reference-agent:dev
+  command: ["/ko-app/reference-agent", "--mode=scripted"]
+  requirements:
+    isolation: ${ISOLATION}
+---
+# The same agent with a model: a tool loop, temperature 0 and a fixed seed.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: reference-llm
+  namespace: atalaya-e2e
+  labels: { e2e: reference }
+spec:
+  image: atalaya.local/reference-agent:dev
+  command: ["/ko-app/reference-agent", "--mode=llm", "--model-provider=e2e-llm", "--model=test-model", "--connectors=e2e-ops", "--seed=7"]
+  model: { provider: e2e-llm, name: test-model }
+  requirements:
+    isolation: ${ISOLATION}
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: web
+  namespace: atalaya-e2e
+spec:
+  egress:
+    allow:
+    - hosts: ["example.com"]
+      ports: [443]
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: web
+  namespace: atalaya-e2e
+spec:
+  policies:
+  - name: web
+  agentSelector: {}                   # every agent of the namespace
+---
+# --- people -------------------------------------------------------------------------------
+# console-viewer and console-approver come with the lab (deploy/lab/headlamp/viewer.yaml).
+# This one may read the consoles' API anywhere, as far as the API server is concerned, but
+# holds Atalaya's viewer role in its own namespace only: what it gets from the BFF about
+# another namespace is decided by the BFF's own check.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: outsider
+  namespace: atalaya-e2e-other
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: outsider-viewer
+  namespace: atalaya-e2e-other
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-viewer }
+subjects:
+- { kind: ServiceAccount, name: outsider, namespace: atalaya-e2e-other }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-e2e-console-api
+rules:
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessions/events", "queries", "decisions", "audit"]
+  verbs: ["get", "list"]
+- apiGroups: ["console.atalaya.dev"]
+  resources: ["sessionevents", "decisions"]
+  verbs: ["watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-e2e-console-api
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-e2e-console-api }
+subjects:
+- { kind: ServiceAccount, name: outsider, namespace: atalaya-e2e-other }

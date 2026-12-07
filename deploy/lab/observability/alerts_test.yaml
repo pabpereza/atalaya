@@ -1,0 +1,262 @@
+# Tests of the alert rules: promtool test rules deploy/lab/observability/alerts_test.yaml
+# (make test-alerts). Each case feeds the series a situation produces and says which alerts
+# must fire, and which must not.
+rule_files:
+- alerts.yaml
+evaluation_interval: 30s
+
+tests:
+# ---- Security: a burst of denials from one agent, and normal traffic from another.
+- name: denial spikes are per agent
+  interval: 30s
+  input_series:
+  # 3 denials per 30 s for 10 minutes: 30 in any 5 minutes.
+  - series: 'atalaya_pdp_decisions_total{namespace="team-sre", agent="sre-agent", connector="ops", decision="deny", reason="tool-not-allowed"}'
+    values: '0+3x20'
+  # One denial every 5 minutes: nothing to tell.
+  - series: 'atalaya_pdp_decisions_total{namespace="team-docs", agent="docs-agent", connector="ops", decision="deny", reason="tool-not-allowed"}'
+    values: '0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 2'
+  # Allowed calls never count.
+  - series: 'atalaya_pdp_decisions_total{namespace="team-docs", agent="docs-agent", connector="ops", decision="allow", reason="allowed"}'
+    values: '0+50x20'
+  # Callers that could not be identified belong to no agent.
+  - series: 'atalaya_pdp_decisions_total{namespace="", agent="", connector="ops", decision="deny", reason="unknown-caller"}'
+    values: '0+50x20'
+  - series: 'atalaya_egress_decisions_total{namespace="team-sre", agent="sre-agent", decision="deny", reason="host-not-allowed"}'
+    values: '0+5x20'
+  - series: 'atalaya_network_flows_total{namespace="team-net", agent="net-agent", kind="dns", decision="deny"}'
+    values: '0+2x20'
+  - series: 'atalaya_network_flows_total{namespace="team-net", agent="net-agent", kind="connection", decision="deny"}'
+    values: '0+2x20'
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: AtalayaToolDenialSpike
+    exp_alerts:
+    - exp_labels: { severity: warning, layer: tools, namespace: team-sre, agent: sre-agent }
+      exp_annotations:
+        summary: "Agent team-sre/sre-agent: 30 tool calls denied in 5 minutes"
+        description: "The decision service is denying this agent's tool calls far more often than usual. See the Security view, or the audit trail filtered by the agent, for the rule and the reason of each denial."
+  - eval_time: 10m
+    alertname: AtalayaEgressDenialSpike
+    exp_alerts:
+    - exp_labels: { severity: warning, layer: egress, source: proxy, namespace: team-sre, agent: sre-agent }
+      exp_annotations:
+        summary: "Agent team-sre/sre-agent: 50 connections refused in 5 minutes"
+        description: "The egress proxy is refusing this agent's connections far more often than usual: a scan, an exfiltration attempt, or an AgentPolicy that lacks a host the agent needs. The Network view lists the destinations."
+    # DNS queries and connections of the same agent add up: 2 + 2 per 30 s.
+    - exp_labels: { severity: warning, layer: egress, source: hubble, namespace: team-net, agent: net-agent }
+      exp_annotations:
+        summary: "Agent team-net/net-agent: 40 connection attempts and DNS queries dropped in 5 minutes"
+        description: "Hubble reports that the node is dropping this agent's connections or refusing its DNS queries far more often than usual. The Network view lists the destinations."
+
+- name: an approval nobody looks at
+  interval: 30s
+  input_series:
+  - series: 'atalaya_approval_wait_seconds{namespace="team-sre", agent="sre-agent"}'
+    values: '0+30x30'
+  - series: 'atalaya_approval_wait_seconds{namespace="team-docs", agent="docs-agent"}'
+    values: '0+30x10 _x20'      # decided after five minutes: the series ends
+  alert_rule_test:
+  - eval_time: 9m
+    alertname: AtalayaApprovalPendingTooLong
+    exp_alerts: []
+  - eval_time: 11m
+    alertname: AtalayaApprovalPendingTooLong
+    exp_alerts:
+    - exp_labels: { severity: warning, layer: tools, namespace: team-sre, agent: sre-agent }
+      exp_annotations:
+        summary: "Agent team-sre/sre-agent: a tool call has been waiting for approval for 11m 0s"
+        description: "A tool call is held until a person approves or rejects it, and nobody has. The Approvals view lists what is waiting; the call expires when its grant says."
+
+# ---- Usage.
+- name: budgets near and at their limit
+  interval: 30s
+  input_series:
+  - series: 'atalaya_budget_usage_ratio{namespace="team-sre", budget="monthly", agent="", limit="cost"}'
+    values: '0.85x10'
+  - series: 'atalaya_budget_usage_ratio{namespace="team-sre", budget="daily", agent="sre-agent", limit="tokens"}'
+    values: '1.02x10'
+  - series: 'atalaya_budget_usage_ratio{namespace="team-docs", budget="monthly", agent="", limit="cost"}'
+    values: '0.4x10'
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: AtalayaBudgetNearLimit
+    exp_alerts:
+    - exp_labels: { severity: warning, namespace: team-sre, budget: monthly, limit: cost }
+      exp_annotations:
+        summary: "Budget team-sre/monthly: 85% of its cost limit used"
+        description: "The budget is close to its limit for the current period (agent \"\"; empty: shared by the agents it selects). When it is reached, model calls are refused or the sessions paused, as the Budget says."
+  - eval_time: 2m
+    alertname: AtalayaBudgetExhausted
+    exp_alerts:
+    - exp_labels: { severity: critical, namespace: team-sre, budget: daily, agent: sre-agent, limit: tokens }
+      exp_annotations:
+        summary: "Budget team-sre/daily: tokens limit reached"
+        description: "The budget is spent for the current period (agent \"sre-agent\"; empty: shared). Model calls of the agents it covers are being refused, or their sessions paused, until the period ends or the limit is raised."
+
+# ---- Platform health.
+- name: the audit trail cannot be written
+  interval: 30s
+  input_series:
+  - series: 'atalaya_audit_write_failures_total{source="pdp"}'
+    values: '0 0 0 0 4 9 9 9 9 9 9'
+  - series: 'atalaya_audit_write_failures_total{source="bff"}'
+    values: '0x10'
+  - series: 'atalaya_pdp_decisions_total{namespace="team-sre", agent="sre-agent", connector="ops", decision="deny", reason="audit-unavailable"}'
+    values: '0 0 0 0 4 9 9 9 9 9 9'
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: AtalayaAuditWriteFailing
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: AtalayaAuditWriteFailing
+    exp_alerts:
+    - exp_labels: { severity: critical, source: pdp }
+      exp_annotations:
+        summary: "pdp cannot write to the audit trail"
+        description: "9 audit records of pdp could not be written in the last 5 minutes. Everything that needed one was denied (the platform fails closed on its trail). Check PostgreSQL, its Secret (atalaya-audit-db) and its NetworkPolicy."
+  - eval_time: 3m
+    alertname: AtalayaAuditUnavailableDenials
+    exp_alerts:
+    - exp_labels: { severity: critical }
+      exp_annotations:
+        summary: "Calls and connections are being denied because the audit trail is not available"
+        description: "9 decisions in the last 5 minutes were denials for the reason audit-unavailable: policy allowed them and they could not be recorded."
+
+- name: a healthy platform is quiet
+  interval: 30s
+  input_series:
+  - series: 'up{job="atalaya", app="atalaya-pdp", pod="atalaya-pdp-1"}'
+    values: '1x20'
+  - series: 'up{job="atalaya", app="atalaya-egress-proxy", pod="atalaya-egress-proxy-1"}'
+    values: '1x20'
+  - series: 'up{job="atalaya", app="atalaya-operator", pod="atalaya-operator-1"}'
+    values: '1x20'
+  - series: 'up{job="atalaya", app="atalaya-bff", pod="atalaya-bff-1"}'
+    values: '1x20'
+  - series: 'atalaya_audit_write_failures_total{source="pdp"}'
+    values: '0x20'
+  - series: 'atalaya_secret_sync_failing_credentials'
+    values: '0x20'
+  - series: 'atalaya_network_source_connected'
+    values: '1x20'
+  - series: 'atalaya_network_flows_lost_total'
+    values: '0x20'
+  - series: 'controller_runtime_reconcile_errors_total{job="atalaya", controller="agentsession"}'
+    values: '0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'    # one transient error
+  - series: 'atalaya_session_sandbox_wait_seconds{namespace="team-sre", agent="sre-agent"}'
+    values: '0 30 _x18'      # a session that got its sandbox in under a minute
+  - series: 'atalaya_budget_usage_ratio{namespace="team-sre", budget="monthly", agent="", limit="cost"}'
+    values: '0.1x20'
+  alert_rule_test:
+  - { eval_time: 10m, alertname: AtalayaDecisionServiceDown, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaEgressProxyDown, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaOperatorDown, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaConsoleBackendDown, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaAuditWriteFailing, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaAuditUnavailableDenials, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaOperatorReconcileErrors, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaSandboxNotReady, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaSecretSyncFailing, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaNetworkSourceDisconnected, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaNetworkFlowsLost, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaBudgetNearLimit, exp_alerts: [] }
+  - { eval_time: 10m, alertname: AtalayaToolDenialSpike, exp_alerts: [] }
+
+- name: components that stop answering
+  interval: 30s
+  input_series:
+  # The decision service's pod is gone (no series at all after two minutes); the proxy's
+  # is there and failing its scrapes; the operator never was.
+  - series: 'up{job="atalaya", app="atalaya-pdp", pod="atalaya-pdp-1"}'
+    values: '1 1 1 1 _x16'
+  - series: 'up{job="atalaya", app="atalaya-egress-proxy", pod="atalaya-egress-proxy-1"}'
+    values: '1 1 1 1 0x16'
+  - series: 'up{job="atalaya", app="atalaya-bff", pod="atalaya-bff-1"}'
+    values: '1x20'
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: AtalayaDecisionServiceDown
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: AtalayaDecisionServiceDown
+    exp_alerts:
+    - exp_labels: { severity: critical, job: atalaya, app: atalaya-pdp }
+      exp_annotations:
+        summary: "The decision service is not running"
+        description: "No instance of atalaya-pdp has answered a scrape for a minute. The gateway denies every tool call and every model call until it is back."
+  - eval_time: 10m
+    alertname: AtalayaEgressProxyDown
+    exp_alerts:
+    - exp_labels: { severity: critical, job: atalaya, app: atalaya-egress-proxy }
+      exp_annotations:
+        summary: "The egress proxy is not running"
+        description: "No instance of atalaya-egress-proxy has answered a scrape for a minute. With the standard network provider the sandboxes cannot reach anything outside the platform until it is back. (With the Cilium provider it is not in use: silence this alert.)"
+  - eval_time: 10m
+    alertname: AtalayaOperatorDown
+    exp_alerts:
+    - exp_labels: { severity: critical, job: atalaya, app: atalaya-operator }
+      exp_annotations:
+        summary: "The operator is not running"
+        description: "No instance of atalaya-operator has answered a scrape for two minutes. Running sessions keep working; new sessions get no sandbox and changes to agents, grants and policies are not applied."
+  - eval_time: 10m
+    alertname: AtalayaConsoleBackendDown
+    exp_alerts: []
+
+- name: the operator cannot reconcile, a sandbox does not arrive, the flows stop
+  interval: 30s
+  input_series:
+  - series: 'controller_runtime_reconcile_errors_total{job="atalaya", controller="agentsession"}'
+    values: '0+1x40'      # two errors a minute: 20 in 10 minutes
+  - series: 'controller_runtime_reconcile_errors_total{job="atalaya", controller="agent"}'
+    values: '0x40'
+  - series: 'atalaya_session_sandbox_wait_seconds{namespace="team-sre", agent="sre-agent"}'
+    values: '0+30x40'
+  - series: 'atalaya_secret_sync_failing_credentials'
+    values: '2x40'
+  - series: 'atalaya_network_source_connected'
+    values: '1 1 0x38'
+  - series: 'atalaya_network_flows_lost_total'
+    values: '0 0 0 0 120x36'
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: AtalayaOperatorReconcileErrors
+    exp_alerts:
+    - exp_labels: { severity: warning, controller: agentsession }
+      exp_annotations:
+        summary: "The operator keeps failing to reconcile agentsession"
+        description: "20 reconciliations of the agentsession controller failed in 10 minutes. The objects it could not reconcile say why in their status conditions; the operator's log has the errors."
+  - eval_time: 1m
+    alertname: AtalayaSandboxNotReady
+    exp_alerts: []
+  - eval_time: 4m
+    alertname: AtalayaSandboxNotReady
+    exp_alerts:
+    - exp_labels: { severity: warning, namespace: team-sre, agent: sre-agent }
+      exp_annotations:
+        summary: "Agent team-sre/sre-agent: a session has been waiting 4m 0s for its sandbox"
+        description: "A session of this agent is still Pending. Its conditions, and those of its Agent, say what is missing (kubectl describe agentsession)."
+  - eval_time: 6m
+    alertname: AtalayaSecretSyncFailing
+    exp_alerts:
+    - exp_labels: { severity: warning }
+      exp_annotations:
+        summary: "2 credentials cannot be copied from the secret store"
+        description: "secret-sync cannot read some credentials from OpenBao or write their copy for the gateway. The connectors and model providers that use them fail, or keep working with a stale credential."
+  - eval_time: 4m
+    alertname: AtalayaNetworkSourceDisconnected
+    exp_alerts: []
+  - eval_time: 7m
+    alertname: AtalayaNetworkSourceDisconnected
+    exp_alerts:
+    - exp_labels: { severity: warning, layer: egress, source: hubble }
+      exp_annotations:
+        summary: "The BFF is not receiving flows from Hubble Relay"
+        description: "The stream of flows has been down for 5 minutes. Connections keep being filtered on the nodes, but they are not being counted: the Network view and the egress alerts are blind until it is back, and what Hubble's buffers drop meanwhile is lost."
+  - eval_time: 5m
+    alertname: AtalayaNetworkFlowsLost
+    exp_alerts:
+    - exp_labels: { severity: warning, layer: egress, source: hubble }
+      exp_annotations:
+        summary: "Hubble dropped 120 flows before they were read"
+        description: "Hubble's buffers overflowed before the BFF read them, so the counts of the Network view are short. Raise hubble.eventBufferCapacity in Cilium."

@@ -1,0 +1,26 @@
+{
+  "name": "@atalaya/views",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Atalaya console views, shared by the Headlamp plugin and the web console",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/ui/styles.css"
+  },
+  "scripts": {
+    "build": "tsc --noEmit -p tsconfig.json",
+    "tsc": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "eslint --max-warnings 0 --ext .ts,.tsx src"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1"
+  },
+  "dependencies": {
+    "echarts": "6.1.0"
+  }
+}

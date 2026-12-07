@@ -1,0 +1,62 @@
+# Lab VM for Atalaya on macOS (Apple Silicon): Ubuntu LTS with k3s, gVisor and room for Cilium.
+# Created by up.sh; see README.md.
+minimumLimaVersion: 2.0.0
+base: template:_images/ubuntu-lts
+vmType: vz
+cpus: 6
+memory: 10GiB
+disk: 40GiB
+nestedVirtualization: true     # for Kata Containers later (needs M3 or newer and macOS 15+)
+mounts: []
+containerd:
+  system: false
+  user: false
+provision:
+- mode: system
+  script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    test -d /var/lib/rancher/k3s && exit 0
+
+    # The lab's versions are pinned (docs/arquitectura/versiones.md): no silent upgrades. On
+    # 11/11/2026 unattended-upgrades installed kernel 7.0.0-43, and the next reboot broke the
+    # lab: with it AppArmor denies signals between the processes of a container (PostgreSQL hangs).
+    systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer || true
+
+    # gVisor: runsc, its containerd shim and helpers (one tarball per release), checked against the published SHA-512.
+    GVISOR_RELEASE={{.Param.gvisor}}
+    URL=https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/$(uname -m)
+    cd /tmp
+    command -v bzip2 >/dev/null || (apt-get update -qq && apt-get install -y -qq bzip2)   # not in the minimal image
+    curl -fsSLO ${URL}/gvisor.tar.bz2
+    curl -fsSLO ${URL}/gvisor.tar.bz2.sha512
+    sha512sum -c gvisor.tar.bz2.sha512
+    tar -xjf gvisor.tar.bz2 -C /usr/local/bin    # keeps runsc next to its gvisor-bin/ directory
+    /usr/local/bin/runsc --version
+
+    # Register runsc in k3s' containerd before k3s starts (containerd 2.x config, version 3).
+    mkdir -p /var/lib/rancher/k3s/agent/etc/containerd
+    cat > /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl <<'TOML'
+    {{"{{"}} template "base" . {{"}}"}}
+
+    [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.runsc]
+      runtime_type = "io.containerd.runsc.v1"
+    TOML
+
+    # k3s without flannel, kube-proxy or its network policy controller: Cilium replaces all three.
+    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION={{.Param.k3s}} \
+      INSTALL_K3S_EXEC="server --write-kubeconfig-mode 644 --flannel-backend=none --disable-network-policy --disable-kube-proxy --disable=traefik,servicelb" sh -
+probes:
+- script: |
+    #!/bin/bash
+    set -eux -o pipefail
+    timeout 120s bash -c "until test -f /etc/rancher/k3s/k3s.yaml; do sleep 3; done"
+  hint: Run "limactl shell atalaya-lab sudo journalctl -u k3s" to check the log.
+copyToHost:
+- guest: /etc/rancher/k3s/k3s.yaml
+  host: "{{.Dir}}/copied-from-guest/kubeconfig.yaml"
+  skipIfMissing: true
+  deleteOnStop: true
+param:
+  k3s: v1.36.6+k3s1
+  gvisor: "20261102"

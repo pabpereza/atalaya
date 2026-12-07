@@ -1,0 +1,154 @@
+# Alert rules of the platform, for Prometheus (deploy/lab/observability.sh loads them; any
+# Prometheus can take the file as it is). Every rule reads metrics the platform's own
+# components publish (docs/api.md, "Metrics"); none needs kube-state-metrics.
+#
+# Thresholds are starting points for a small installation: a denial is normal (a policy
+# doing its job), a burst of them from one agent is not.
+#
+#   promtool check rules deploy/lab/observability/alerts.yaml
+#   promtool test rules deploy/lab/observability/alerts_test.yaml      # make test-alerts
+groups:
+- name: atalaya-security
+  rules:
+  # An agent that keeps asking for tools it has no grant for: a prompt injection at work,
+  # or a grant that is missing.
+  - alert: AtalayaToolDenialSpike
+    expr: sum by (namespace, agent) (increase(atalaya_pdp_decisions_total{decision="deny", agent!=""}[5m])) > 20
+    labels: { severity: warning, layer: tools }
+    annotations:
+      summary: "Agent {{ $labels.namespace }}/{{ $labels.agent }}: {{ $value | printf \"%.0f\" }} tool calls denied in 5 minutes"
+      description: "The decision service is denying this agent's tool calls far more often than usual. See the Security view, or the audit trail filtered by the agent, for the rule and the reason of each denial."
+  # The same for the network, with the standard network provider (the egress proxy decides)...
+  - alert: AtalayaEgressDenialSpike
+    expr: sum by (namespace, agent) (increase(atalaya_egress_decisions_total{decision="deny", agent!=""}[5m])) > 20
+    labels: { severity: warning, layer: egress, source: proxy }
+    annotations:
+      summary: "Agent {{ $labels.namespace }}/{{ $labels.agent }}: {{ $value | printf \"%.0f\" }} connections refused in 5 minutes"
+      description: "The egress proxy is refusing this agent's connections far more often than usual: a scan, an exfiltration attempt, or an AgentPolicy that lacks a host the agent needs. The Network view lists the destinations."
+  # ...and with the Cilium one (the node decides; the BFF counts what Hubble reports).
+  - alert: AtalayaEgressDenialSpike
+    expr: sum by (namespace, agent) (increase(atalaya_network_flows_total{decision="deny"}[5m])) > 20
+    labels: { severity: warning, layer: egress, source: hubble }
+    annotations:
+      summary: "Agent {{ $labels.namespace }}/{{ $labels.agent }}: {{ $value | printf \"%.0f\" }} connection attempts and DNS queries dropped in 5 minutes"
+      description: "Hubble reports that the node is dropping this agent's connections or refusing its DNS queries far more often than usual. The Network view lists the destinations."
+  # A call held for a person that nobody looks at: the agent is stopped until somebody does.
+  - alert: AtalayaApprovalPendingTooLong
+    expr: max by (namespace, agent) (atalaya_approval_wait_seconds) > 600
+    labels: { severity: warning, layer: tools }
+    annotations:
+      summary: "Agent {{ $labels.namespace }}/{{ $labels.agent }}: a tool call has been waiting for approval for {{ $value | humanizeDuration }}"
+      description: "A tool call is held until a person approves or rejects it, and nobody has. The Approvals view lists what is waiting; the call expires when its grant says."
+
+- name: atalaya-usage
+  rules:
+  - alert: AtalayaBudgetNearLimit
+    expr: max by (namespace, budget, agent, limit) (atalaya_budget_usage_ratio) >= 0.8 < 1
+    for: 1m
+    labels: { severity: warning }
+    annotations:
+      summary: "Budget {{ $labels.namespace }}/{{ $labels.budget }}: {{ $value | humanizePercentage }} of its {{ $labels.limit }} limit used"
+      description: "The budget is close to its limit for the current period (agent \"{{ $labels.agent }}\"; empty: shared by the agents it selects). When it is reached, model calls are refused or the sessions paused, as the Budget says."
+  - alert: AtalayaBudgetExhausted
+    expr: max by (namespace, budget, agent, limit) (atalaya_budget_usage_ratio) >= 1
+    labels: { severity: critical }
+    annotations:
+      summary: "Budget {{ $labels.namespace }}/{{ $labels.budget }}: {{ $labels.limit }} limit reached"
+      description: "The budget is spent for the current period (agent \"{{ $labels.agent }}\"; empty: shared). Model calls of the agents it covers are being refused, or their sessions paused, until the period ends or the limit is raised."
+
+- name: atalaya-platform
+  rules:
+  # The audit trail is in the path of every decision: while it cannot be
+  # written, calls are denied and connections refused.
+  - alert: AtalayaAuditWriteFailing
+    expr: sum by (source) (increase(atalaya_audit_write_failures_total[5m])) > 0
+    labels: { severity: critical }
+    annotations:
+      summary: "{{ $labels.source }} cannot write to the audit trail"
+      description: "{{ $value | printf \"%.0f\" }} audit records of {{ $labels.source }} could not be written in the last 5 minutes. Everything that needed one was denied (the platform fails closed on its trail). Check PostgreSQL, its Secret (atalaya-audit-db) and its NetworkPolicy."
+  # The same seen from the decisions, for components that do not publish the counter above.
+  - alert: AtalayaAuditUnavailableDenials
+    expr: |
+      (sum(increase(atalaya_pdp_decisions_total{reason="audit-unavailable"}[5m])) or vector(0))
+      + (sum(increase(atalaya_llm_decisions_total{reason="audit-unavailable"}[5m])) or vector(0))
+      + (sum(increase(atalaya_egress_decisions_total{reason="audit-unavailable"}[5m])) or vector(0)) > 0
+    labels: { severity: critical }
+    annotations:
+      summary: "Calls and connections are being denied because the audit trail is not available"
+      description: "{{ $value | printf \"%.0f\" }} decisions in the last 5 minutes were denials for the reason audit-unavailable: policy allowed them and they could not be recorded."
+  - alert: AtalayaAuditWriteSlow
+    expr: histogram_quantile(0.95, sum by (le, source) (rate(atalaya_audit_write_duration_seconds_bucket[5m]))) > 0.5
+    for: 5m
+    labels: { severity: warning }
+    annotations:
+      summary: "{{ $labels.source }}: audit writes take {{ $value | humanizeDuration }} (p95)"
+      description: "Every decision waits for its audit record. Writes this slow are added to each tool call and connection, and are close to the point where they fail (3 s)."
+  # Both fail closed: without the decision service no tool or model can be called, and
+  # without the egress proxy (standard network provider) no sandbox has a way out.
+  # "Not running" is either no target at all (the scrape only keeps running pods) or
+  # targets that all fail their scrape.
+  - alert: AtalayaDecisionServiceDown
+    expr: absent(up{job="atalaya", app="atalaya-pdp"}) or sum by (job, app) (up{job="atalaya", app="atalaya-pdp"}) == 0
+    for: 1m
+    labels: { severity: critical }
+    annotations:
+      summary: "The decision service is not running"
+      description: "No instance of atalaya-pdp has answered a scrape for a minute. The gateway denies every tool call and every model call until it is back."
+  - alert: AtalayaEgressProxyDown
+    expr: absent(up{job="atalaya", app="atalaya-egress-proxy"}) or sum by (job, app) (up{job="atalaya", app="atalaya-egress-proxy"}) == 0
+    for: 1m
+    labels: { severity: critical }
+    annotations:
+      summary: "The egress proxy is not running"
+      description: "No instance of atalaya-egress-proxy has answered a scrape for a minute. With the standard network provider the sandboxes cannot reach anything outside the platform until it is back. (With the Cilium provider it is not in use: silence this alert.)"
+  - alert: AtalayaOperatorDown
+    expr: absent(up{job="atalaya", app="atalaya-operator"}) or sum by (job, app) (up{job="atalaya", app="atalaya-operator"}) == 0
+    for: 2m
+    labels: { severity: critical }
+    annotations:
+      summary: "The operator is not running"
+      description: "No instance of atalaya-operator has answered a scrape for two minutes. Running sessions keep working; new sessions get no sandbox and changes to agents, grants and policies are not applied."
+  - alert: AtalayaConsoleBackendDown
+    expr: absent(up{job="atalaya", app="atalaya-bff"}) or sum by (job, app) (up{job="atalaya", app="atalaya-bff"}) == 0
+    for: 2m
+    labels: { severity: warning }
+    annotations:
+      summary: "The console backend (BFF) is not running"
+      description: "The consoles cannot show conversations, queries or the audit trail, and users cannot send messages. Agents are not affected."
+  - alert: AtalayaOperatorReconcileErrors
+    expr: sum by (controller) (increase(controller_runtime_reconcile_errors_total{job="atalaya"}[10m])) > 5
+    for: 5m
+    labels: { severity: warning }
+    annotations:
+      summary: "The operator keeps failing to reconcile {{ $labels.controller }}"
+      description: "{{ $value | printf \"%.0f\" }} reconciliations of the {{ $labels.controller }} controller failed in 10 minutes. The objects it could not reconcile say why in their status conditions; the operator's log has the errors."
+  # A session whose sandbox does not arrive: no warm sandbox and a node that cannot run it,
+  # a missing RuntimeClass, an image that cannot be pulled.
+  - alert: AtalayaSandboxNotReady
+    expr: max by (namespace, agent) (atalaya_session_sandbox_wait_seconds) > 120
+    for: 1m
+    labels: { severity: warning }
+    annotations:
+      summary: "Agent {{ $labels.namespace }}/{{ $labels.agent }}: a session has been waiting {{ $value | humanizeDuration }} for its sandbox"
+      description: "A session of this agent is still Pending. Its conditions, and those of its Agent, say what is missing (kubectl describe agentsession)."
+  - alert: AtalayaSecretSyncFailing
+    expr: max(atalaya_secret_sync_failing_credentials) > 0
+    for: 5m
+    labels: { severity: warning }
+    annotations:
+      summary: "{{ $value | printf \"%.0f\" }} credentials cannot be copied from the secret store"
+      description: "secret-sync cannot read some credentials from OpenBao or write their copy for the gateway. The connectors and model providers that use them fail, or keep working with a stale credential."
+  # With the Cilium provider the Network view and the egress alerts live on this stream.
+  - alert: AtalayaNetworkSourceDisconnected
+    expr: max(atalaya_network_source_connected) == 0
+    for: 5m
+    labels: { severity: warning, layer: egress, source: hubble }
+    annotations:
+      summary: "The BFF is not receiving flows from Hubble Relay"
+      description: "The stream of flows has been down for 5 minutes. Connections keep being filtered on the nodes, but they are not being counted: the Network view and the egress alerts are blind until it is back, and what Hubble's buffers drop meanwhile is lost."
+  - alert: AtalayaNetworkFlowsLost
+    expr: increase(atalaya_network_flows_lost_total[10m]) > 0
+    labels: { severity: warning, layer: egress, source: hubble }
+    annotations:
+      summary: "Hubble dropped {{ $value | printf \"%.0f\" }} flows before they were read"
+      description: "Hubble's buffers overflowed before the BFF read them, so the counts of the Network view are short. Raise hubble.eventBufferCapacity in Cilium."

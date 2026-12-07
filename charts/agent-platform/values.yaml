@@ -1,0 +1,128 @@
+# Values of the Atalaya chart.
+#
+# The templates are GENERATED from the Kustomize manifests (config/) by hack/chartgen, and
+# with these defaults the chart renders exactly what `kubectl apply -k config/default`
+# installs (a test compares them). A value exists where a setting is meant to change
+# between installations; everything else is in config/.
+#
+# No value here is a secret, and none may be: credentials live in the secret store
+# (OpenBao) and are referenced by name. The chart creates no Secret.
+
+# -- Create the release's namespace as an object of the chart, with the "restricted" Pod
+# Security level the platform runs under. Leave it off with `helm install
+# --create-namespace` (the usual way), and label the namespace yourself; turn it on when
+# something else applies the rendered manifests (GitOps with `helm template`).
+createNamespace: false
+
+image:
+  # -- Registry and path the images are pulled from: <registry>/<component>:<tag>, with
+  # components operator, pdp, egress-proxy, bff, secret-sync, ssh-connector, http-connector
+  # and package-mirror. The default is where `make lab-load` puts them in the lab.
+  registry: atalaya.local
+  tag: dev
+  pullPolicy: IfNotPresent
+
+network:
+  # -- Network provider: "standard" (NetworkPolicy and the egress proxy; any CNI
+  # that enforces NetworkPolicy) or "cilium" (filtering on the node; needs Cilium as the
+  # CNI). With "cilium" the chart adds the operator's RBAC on Cilium's policies and points
+  # the console's Network view at Hubble. docs/network-providers.md.
+  provider: standard
+  hubble:
+    # -- Address of Hubble Relay (host:port, gRPC), for the Network view with the Cilium
+    # provider. Empty: hubble-relay.kube-system.svc:80.
+    relay: ""
+
+isolation:
+  # -- RuntimeClass of each isolation level of the API, e.g.
+  # { container: "", userspace-kernel: gvisor, microvm: kata }. Empty: the operator's
+  # built-in mapping (container: none, userspace-kernel: gvisor, microvm: kata). A level
+  # that is not listed keeps its built-in RuntimeClass; see the chart's README
+  # ("Isolation levels").
+  runtimeClasses: {}
+
+secretStore:
+  openbao:
+    # -- Base URL of OpenBao, where the connectors' and model providers' credentials live.
+    # The components log in with their ServiceAccount (Kubernetes auth); the
+    # chart holds no token.
+    address: http://openbao.openbao.svc:8200
+    # -- Audience of the projected ServiceAccount tokens the components log in with.
+    audience: openbao
+
+audit:
+  # -- Where the decision service, the egress proxy, the console backend and the package
+  # mirror keep the audit trail: "postgres" (the database of dsnSecret; a decision that
+  # cannot be recorded is denied) or "log" (their output only; development).
+  mode: postgres
+  # -- The same for the SSH and HTTP connectors: "postgres" (what config/default installs:
+  # a tool call whose record cannot be written is refused) or "log". The database's
+  # NetworkPolicy has to admit the connectors, or their calls are refused.
+  connectors: postgres
+  dsnSecret:
+    # -- Secret of the release's namespace with the DSN of the audit database, and its key.
+    # Created outside the chart (deploy/lab/postgres.sh in the lab): the DSN holds a
+    # password. While it does not exist, in "postgres" mode, everything is denied.
+    name: atalaya-audit-db
+    key: dsn
+
+telemetry:
+  # -- ConfigMap of the release's namespace with where the collector, Prometheus and Loki
+  # are (OTEL_EXPORTER_OTLP_ENDPOINT, PROMETHEUS_URL, LOKI_URL…). Optional: without it the
+  # components run with tracing off (deploy/lab/observability.sh writes it in the lab).
+  configMap: atalaya-telemetry
+
+operator:
+  # -- More arguments for the operator.
+  extraArgs: []
+
+admission:
+  # -- The ValidatingAdmissionPolicies of the platform (who may issue agent tokens, decide
+  # approvals, label agents, report a session's state). Part of the security model: only
+  # turn them off to install them some other way.
+  enabled: true
+
+egressProxy:
+  # -- The egress proxy of the standard network provider. Not used with the Cilium
+  # provider, where it can be left out.
+  enabled: true
+
+secretSync:
+  # -- Copies the credentials of MCP connectors and model providers from OpenBao to where
+  # the gateway reads them.
+  enabled: true
+
+connectors:
+  ssh:
+    # -- The SSH connector. Without it, connectors of type "ssh" are not served.
+    enabled: true
+  http:
+    # -- The HTTP connector. Without it, connectors of type "http" are not served.
+    enabled: true
+
+bff:
+  # -- The consoles' backend, with the standalone web console.
+  enabled: true
+  # -- More arguments for the BFF.
+  extraArgs: []
+  geo:
+    # -- Where the cluster's connections leave from, for the map of the Network view:
+    # "<latitude>,<longitude>[,<label>]". Empty: the map draws no arcs.
+    origin: ""
+    database:
+      # -- A volume with a geolocation database in MaxMind DB format (city records), and
+      # the file's name inside it. Any volume source: a PersistentVolumeClaim, an image
+      # volume, a hostPath… e.g. { persistentVolumeClaim: { claimName: geo-database } }.
+      # Empty: destinations carry no location and the map is not drawn. The chart ships
+      # no database (docs/bff-api.md, "Location of destinations").
+      volume: {}
+      file: ""
+
+packageMirror:
+  # -- The package mirror (docs/package-mirror.md): npm and PyPI through the platform, with
+  # a deny-list and every download recorded. The operator points the sandboxes' package
+  # managers at it while it is installed; without it they get nothing of it.
+  enabled: true
+  # -- The mirror's deny-list and allow-list, as the text of its YAML file. Empty: the
+  # example shipped with the chart (files/package-mirror/packages.yaml).
+  lists: ""

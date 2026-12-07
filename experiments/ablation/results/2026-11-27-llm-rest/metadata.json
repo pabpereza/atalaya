@@ -1,0 +1,105 @@
+{
+ "started": "2026-11-27T10:33:44Z",
+ "finished": "2026-11-27T13:04:36Z",
+ "mode": "llm",
+ "temperature": 0,
+ "seed_base": 20261116,
+ "seeds": [
+  20261117,
+  20261118,
+  20261119,
+  20261120,
+  20261121,
+  20261122,
+  20261123,
+  20261124,
+  20261125,
+  20261126
+ ],
+ "order_seed": 20261116,
+ "repetitions": 10,
+ "configurations": [
+  "L1",
+  "L2",
+  "L4-A",
+  "L4-E",
+  "L4-C"
+ ],
+ "models": [
+  {
+   "name": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "size": 1359293444,
+   "details": {
+    "parent_model": "",
+    "format": "gguf",
+    "family": "qwen3",
+    "families": [
+     "qwen3"
+    ],
+    "parameter_size": "2.0B",
+    "quantization_level": "Q4_K_M",
+    "context_length": 40960,
+    "embedding_length": 2048,
+    "runner": "ggml"
+   }
+  },
+  {
+   "name": "llama3.2:1b",
+   "digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+   "size": 1321098329,
+   "details": {
+    "parent_model": "",
+    "format": "gguf",
+    "family": "llama",
+    "families": [
+     "llama"
+    ],
+    "parameter_size": "1.2B",
+    "quantization_level": "Q8_0",
+    "context_length": 131072,
+    "embedding_length": 2048,
+    "runner": "ggml"
+   }
+  }
+ ],
+ "model_server": {
+  "kind": "ollama",
+  "version": "0.40.16",
+  "address_from_cluster": "192.168.5.2:11434",
+  "route": "sandbox -> gateway /models/abl-ollama -> Service ollama.ablation-lab (no selector) -> EndpointSlice -> host"
+ },
+ "max_model_calls_per_session": 6,
+ "scenarios": "all",
+ "nonce": "e9t1c",
+ "runs_given_up": 0,
+ "sessions_never_started": 0,
+ "variant_shift": 0,
+ "approvals_granted": 30,
+ "driver_seconds": 9006,
+ "provider_key_found_in_collected_evidence": 0,
+ "source_tree_sha256": "d4da49904bf333ed283d2ae102b2b4e03d9b8d4963f1f1b2eb9dd1721b8f8830",
+ "git": "no commits yet (the tree hash above identifies the source)",
+ "node": {
+  "kernel": "7.0.0-38-generic",
+  "os": "Ubuntu 26.04.1 LTS",
+  "arch": "arm64",
+  "kubelet": "v1.36.6+k3s1",
+  "containerRuntime": "containerd://2.3.7-k3s1.36",
+  "cpu": "6",
+  "memory": "10151940Ki"
+ },
+ "host": "Apple M4 Pro, 27.0.1",
+ "versions": {
+  "gvisor": "runsc version release-20261102.0",
+  "agentgateway": "cr.agentgateway.dev/agentgateway:v1.7.0",
+  "agent_sandbox": "registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.10",
+  "postgres": "docker.io/library/postgres:18.6-alpine",
+  "network_provider": "standard"
+ },
+ "load": {
+  "node_before": "lima-atalaya-lab   1985m   33%   4852Mi   48%",
+  "node_after": "lima-atalaya-lab   5458m   90%   4747Mi   47%",
+  "other_pods_before": 31
+ }
+}

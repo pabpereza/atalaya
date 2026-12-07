@@ -1,0 +1,17 @@
+# Everything the platform needs: CRDs, RBAC, the operator, the egress proxy, the decision
+# service, the connectors, the BFF and the package mirror. The gateway itself is installed
+# apart (deploy/lab/agentgateway.sh); the operator configures it.
+resources:
+- ../crd
+- ../rbac
+- ../admission
+- ../manager
+- ../egress-proxy
+- ../pdp
+- ../connectors
+- ../bff
+- ../package-mirror
+# The SSH and HTTP connectors keep their audit trail in PostgreSQL, like every other
+# component. It is a component so that an installation can leave it out.
+components:
+- ../components/connectors-audit-postgres

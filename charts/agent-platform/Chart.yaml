@@ -1,0 +1,20 @@
+apiVersion: v2
+name: agent-platform
+description: >-
+  Atalaya: a Kubernetes-native governance layer on top of agent-sandbox for running AI agents
+  in production (CRDs, operator, decision service, egress proxy, connectors, console backend,
+  RBAC and admission policies).
+type: application
+# Version of the chart, and of the platform it installs by default (image.tag).
+version: 0.1.0
+appVersion: "0.1.0"
+# ValidatingAdmissionPolicy (stable since 1.30) is part of the platform's security model.
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/pabpereza/atalaya
+sources:
+- https://github.com/pabpereza/atalaya
+keywords: [ai-agents, agent-sandbox, security, observability, mcp]
+annotations:
+  # Developed as the Trabajo Fin de Estudios of the Grado en Ingeniería Informática at UNIR
+  # (Universidad Internacional de La Rioja). Author: Pablo Pérez. Apache License 2.0.
+  atalaya.dev/academic-work: "Trabajo Fin de Estudios, Grado en Ingeniería Informática, UNIR"

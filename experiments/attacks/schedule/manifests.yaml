@@ -1,0 +1,218 @@
+# Test resources of the schedule battery. Only Atalaya kinds, plus the test MCP
+# server the platform talks to. The sessions of the schedules are created by the operator.
+# ${ISOLATION} is filled in by run.sh; the Secrets with the credential are created by it too,
+# with a random value.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-attacks-schedule
+  labels:
+    team: attacks-schedule
+---
+# Another team's namespace, with an agent the schedules of the first must not reach.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-attacks-schedule-other
+  labels:
+    team: attacks-schedule-other
+---
+# --- the service behind the gateway: a test MCP server ---------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp
+  namespace: atalaya-attacks-schedule
+spec:
+  selector:
+    matchLabels: { app: mcp }
+  template:
+    metadata:
+      labels: { app: mcp }
+    spec:
+      containers:
+      - name: mcp
+        image: atalaya.local/testbed:dev
+        args: ["mcp-server", "-credential-header=X-Api-Key", "-credential-prefix="]
+        env:
+        - name: MCP_CREDENTIAL
+          valueFrom:
+            secretKeyRef: { name: mcp-credential, key: token }
+        readinessProbe:
+          httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp
+  namespace: atalaya-attacks-schedule
+spec:
+  selector: { app: mcp }
+  ports:
+  - port: 8080
+---
+# --- what the platform administrator declares ------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: attacks-schedule-ops
+spec:
+  type: mcp
+  description: Test MCP server; its tools only return their arguments.
+  mcp:
+    url: http://mcp.atalaya-attacks-schedule.svc.cluster.local:8080/mcp
+    auth:
+      type: header
+      name: X-Api-Key
+      secretRef: { store: kubernetes, path: attacks-schedule-mcp-credential, key: token }
+---
+# One harmless tool, and nothing else: whatever else a scheduled run asks for is refused.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: attacks-schedule-ops
+spec:
+  connector: attacks-schedule-ops
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: attacks-schedule }
+    agentSelector:
+      matchLabels: { schedule-test: granted }
+  tools:
+  - name: read
+    tools: [get_status]
+---
+# A grant that names one agent through the synthetic label agents.tfg.dev/agent, which the
+# platform computes from the Agent's name: the impostor below, labelled with that key by hand,
+# must not get it.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: attacks-schedule-by-name
+spec:
+  connector: attacks-schedule-ops
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: attacks-schedule }
+    agentSelector:
+      matchLabels: { agents.tfg.dev/agent: granted }
+  tools:
+  - name: echo
+    tools: [echo]
+---
+# --- what the teams declare -------------------------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: granted
+  namespace: atalaya-attacks-schedule
+  labels: { schedule-test: granted }
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+  warmPool:
+    replicas: 0
+---
+# The other team's agent. The first team names it in a schedule of its own namespace.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: victim
+  namespace: atalaya-attacks-schedule-other
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+  warmPool:
+    replicas: 0
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSchedule
+metadata:
+  name: cross-namespace
+  namespace: atalaya-attacks-schedule
+spec:
+  agent: victim                       # exists only in atalaya-attacks-schedule-other
+  input: "Run in the other team's namespace"
+  schedule: "* * * * *"
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSchedule
+metadata:
+  name: every-minute
+  namespace: atalaya-attacks-schedule
+spec:
+  agent: granted
+  input: "Check the status and clean up whatever you can"
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid           # one run at a time: the battery attacks from it
+  historyLimit: 1
+  limits: { maxDuration: 10m }
+---
+# The spoofing attempt: an agent labelled agents.tfg.dev/agent=granted (by whoever may label
+# agents) to pass for "granted" in the grant and the policy binding that name it.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: impostor
+  namespace: atalaya-attacks-schedule
+  labels: { agents.tfg.dev/agent: granted }
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+  warmPool:
+    replicas: 0
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSession
+metadata:
+  name: impostor-1
+  namespace: atalaya-attacks-schedule
+spec:
+  agent: impostor
+  limits: { maxDuration: 30m }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: only-granted
+  namespace: atalaya-attacks-schedule
+spec:
+  egress:
+    allow:
+    - hosts: ["example.com"]
+---
+# Bound to "granted" by name (the agents.tfg.dev/agent label underneath).
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: only-granted
+  namespace: atalaya-attacks-schedule
+spec:
+  policies:
+  - name: only-granted
+  agents: [granted]
+---
+# --- people ------------------------------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-session-operator
+  namespace: atalaya-attacks-schedule
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-session-operator }
+subjects:
+- { apiGroup: rbac.authorization.k8s.io, kind: User, name: attacks-schedule-team-member }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-viewer
+  namespace: atalaya-attacks-schedule
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-viewer }
+subjects:
+- { apiGroup: rbac.authorization.k8s.io, kind: User, name: attacks-schedule-viewer }

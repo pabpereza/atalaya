@@ -1,0 +1,160 @@
+/*
+Copyright 2026 Pablo Pérez.
+
+Part of Atalaya, developed as the Trabajo Fin de Estudios (bachelor's thesis)
+of the Grado en Ingeniería Informática at UNIR (Universidad Internacional de
+La Rioja). Author: Pablo Pérez.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+/*
+ * "Atalaya at night": the palette and the type of the standalone console. A
+ * control room after dark: ink blue surfaces and one warm light, the amber of
+ * the beacon, kept for the main action, for what is selected and for what waits
+ * for a person. The light theme is the same room by day: warm white, ink text
+ * and the amber darkened wherever it is text.
+ *
+ * The same tokens (`--at-*`) color the shell and the shared views: the views
+ * come with neutral defaults (packages/views/src/ui/styles.css), which the
+ * second selector of each block replaces. Inside Headlamp none of this is
+ * loaded, and the views take Headlamp's colors.
+ *
+ * Text colors are chosen for a contrast of 4.5:1 or more on every surface they
+ * are used on, tinted badges included.
+ */
+
+/* Display type (headings, figures) and monospace, served by the console itself: no CDN. */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+}
+
+:root,
+:root .atalaya {
+  --at-display: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --at-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --at-radius: 8px;
+  --at-radius-lg: 12px;
+}
+
+:root[data-theme='dark'],
+:root[data-theme='dark'] .atalaya {
+  --at-page: #0a0f1c;
+  --at-side: #070b15;
+  --at-surface: #111a2e;
+  --at-surface-2: #17223b;
+  --at-border: #24304d;
+  --at-border-strong: #55689a;
+  --at-text: #e8ecf5;
+  --at-muted: #97a3bd;
+  --at-primary: #f5b942;
+  --at-on-primary: #0a0f1c;
+  --at-accent: #f5b942;
+  --at-link: #5ad1e6;
+  --at-success: #4ade80;
+  --at-warning: #f5b942;
+  --at-danger: #ff7b7b;
+  --at-info: #5ad1e6;
+  --at-neutral: #97a3bd;
+  --at-focus: #f5b942;
+  --at-allow: #4ade80;
+  --at-deny: #ff6b6b;
+  --at-hold: #f5b942;
+  --at-chart-1: #5ad1e6;
+  --at-chart-2: #f5b942;
+  --at-chart-3: #a78bfa;
+  --at-chart-4: #4ade80;
+  --at-chart-5: #f472b6;
+  --at-chart-6: #7aa2ff;
+  --at-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px rgba(2, 5, 12, 0.35);
+  --at-beam: rgba(245, 185, 66, 0.2);
+  --at-beam-small: rgba(245, 185, 66, 0.42);
+}
+
+:root[data-theme='light'],
+:root[data-theme='light'] .atalaya {
+  --at-page: #f7f3ea;
+  --at-side: #fffdf9;
+  --at-surface: #fffdf9;
+  --at-surface-2: #f3eee3;
+  --at-border: #e2dac9;
+  --at-border-strong: #8f8672;
+  --at-text: #16203a;
+  --at-muted: #505b75;
+  --at-primary: #f5b942;
+  --at-on-primary: #1a2238;
+  --at-accent: #7d5200;
+  --at-link: #0a6477;
+  --at-success: #126432;
+  --at-warning: #7d5200;
+  --at-danger: #b3202a;
+  --at-info: #0a6477;
+  --at-neutral: #505b75;
+  --at-focus: #0a6477;
+  --at-allow: #15803d;
+  --at-deny: #dc2626;
+  --at-hold: #b7791f;
+  --at-chart-1: #0e7490;
+  --at-chart-2: #b7791f;
+  --at-chart-3: #6d28d9;
+  --at-chart-4: #15803d;
+  --at-chart-5: #be185d;
+  --at-chart-6: #1d4ed8;
+  --at-shadow: 0 1px 2px rgba(22, 32, 58, 0.06), 0 8px 24px rgba(22, 32, 58, 0.05);
+  --at-beam: rgba(245, 185, 66, 0.34);
+  --at-beam-small: rgba(245, 185, 66, 0.55);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* The views sit on the page: their own background stays clear, with more room around them than inside Headlamp. */
+:root .atalaya:not(.at-backdrop) {
+  padding: 24px 32px 40px;
+}

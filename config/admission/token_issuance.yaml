@@ -1,0 +1,41 @@
+# Only the kubelet may issue tokens with the gateways' audience.
+#
+# A sandbox proves who it is with the projected token the kubelet mounts in its pod. Anybody
+# who could ask the API server for such a token by hand (`kubectl create token AGENT
+# --audience atalaya-gateway --bound-object-kind Pod ...`) could pass for a running session
+# (found in proof of concept P2). RBAC cannot rule that out: it only adds permissions, and the
+# built-in "edit" and "admin" roles that teams usually hold in their namespaces include
+# `create` on `serviceaccounts/token`. This admission policy does: whatever RBAC says, a token
+# request that names the gateways' audience is refused unless a node makes it, and nodes can
+# only ask for the pods they run (NodeRestriction).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: atalaya-gateway-token-issuance
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE"]
+      resources: ["serviceaccounts/token"]
+  variables:
+  - name: fromNode
+    expression: >-
+      request.userInfo.username.startsWith('system:node:') && 'system:nodes' in request.userInfo.groups
+  validations:
+  - expression: >-
+      !has(object.spec.audiences) || !('atalaya-gateway' in object.spec.audiences) || variables.fromNode
+    message: >-
+      tokens with the audience "atalaya-gateway" are only issued to sandbox pods by the kubelet;
+      nobody else may request them
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: atalaya-gateway-token-issuance
+spec:
+  policyName: atalaya-gateway-token-issuance
+  validationActions: ["Deny", "Audit"]

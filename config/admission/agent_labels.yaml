@@ -1,0 +1,52 @@
+# Only who may grant access may label an Agent.
+#
+# ConnectorGrants select agents by the labels of the Agent object, so whoever can set those
+# labels can hand an agent the tools of another: a team member who creates agents (the
+# session-operator role) could label one "role: responder" and get the grant written for the
+# responders, without ever touching a ConnectorGrant. PolicyBindings that select by labels
+# work the same way. RBAC cannot tell a change of labels from
+# any other update of the object. This admission policy does: creating an Agent with labels,
+# or changing the labels of one, also needs "update" on the virtual subresource
+# "agents/labels", which only the platform administrator role has. Everything else about the
+# Agent stays with the team.
+#
+# It covers every label, not only those some grant selects on: which ones matter depends on
+# grants that may be written tomorrow. Teams that need labels on their agents ask whoever
+# holds the role. The labels of the namespace, which grants also select on, are already out
+# of a team's reach with the predefined roles.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: atalaya-agent-labels
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["agents.tfg.dev"]
+      apiVersions: ["*"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["agents"]
+  variables:
+  - name: labels
+    expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+  - name: oldLabels
+    expression: >-
+      request.operation == 'UPDATE' && has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}
+  - name: mayLabel
+    expression: >-
+      authorizer.group('agents.tfg.dev').resource('agents').subresource('labels')
+      .namespace(object.metadata.namespace).name(object.metadata.name).check('update').allowed()
+  validations:
+  - expression: "variables.labels == variables.oldLabels || variables.mayLabel"
+    message: >-
+      the labels of an Agent decide which ConnectorGrants and PolicyBindings apply to it: setting or changing them
+      needs "update" on "agents/labels" (the atalaya-platform-admin role has it)
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: atalaya-agent-labels
+spec:
+  policyName: atalaya-agent-labels
+  validationActions: ["Deny", "Audit"]

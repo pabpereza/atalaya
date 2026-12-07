@@ -1,0 +1,61 @@
+# Who may report the state of a session's task.
+#
+# The BFF is the A2A client of every session. It tells the operator the state of the session's
+# task with annotations on the AgentSession (a2a.atalaya.dev/...), and the operator turns them
+# into status.phase: only the operator writes the status. RBAC cannot give "these annotations
+# and nothing else", so this policy does, both ways:
+#   - nobody but the BFF may set, change or remove those annotations: a user who may edit a
+#     session cannot pass a task for finished, or for waiting;
+#   - the BFF may change nothing else of a session: neither its spec, nor its labels, nor any
+#     other annotation. Its permission to patch sessions is worth exactly those annotations.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: atalaya-session-report
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["agents.tfg.dev"]
+      apiVersions: ["*"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["agentsessions"]
+  variables:
+  - name: isBFF
+    expression: >-
+      request.userInfo.username == 'system:serviceaccount:atalaya-system:atalaya-bff'
+  - name: new
+    expression: >-
+      has(object.metadata.annotations) ? object.metadata.annotations : {}
+  - name: old
+    expression: >-
+      oldObject != null && has(oldObject.metadata.annotations) ? oldObject.metadata.annotations : {}
+  - name: reportUnchanged
+    expression: >-
+      variables.new.all(k, !k.startsWith('a2a.atalaya.dev/') || (k in variables.old && variables.old[k] == variables.new[k]))
+      && variables.old.all(k, !k.startsWith('a2a.atalaya.dev/') || k in variables.new)
+  - name: restUnchanged
+    expression: >-
+      oldObject != null && object.spec == oldObject.spec
+      && variables.new.all(k, k.startsWith('a2a.atalaya.dev/') || (k in variables.old && variables.old[k] == variables.new[k]))
+      && variables.old.all(k, k.startsWith('a2a.atalaya.dev/') || k in variables.new)
+      && (has(object.metadata.labels) ? object.metadata.labels : {}) == (has(oldObject.metadata.labels) ? oldObject.metadata.labels : {})
+      && (has(object.metadata.finalizers) ? object.metadata.finalizers : []) == (has(oldObject.metadata.finalizers) ? oldObject.metadata.finalizers : [])
+      && (has(object.metadata.ownerReferences) ? object.metadata.ownerReferences : []) == (has(oldObject.metadata.ownerReferences) ? oldObject.metadata.ownerReferences : [])
+  validations:
+  - expression: variables.isBFF || variables.reportUnchanged
+    message: >-
+      the annotations a2a.atalaya.dev/* report the state of the session's task and are written
+      only by the platform; to end a session set spec.cancelRequested
+    reason: Forbidden
+  - expression: "!variables.isBFF || variables.restUnchanged"
+    message: the BFF may only write the a2a.atalaya.dev/* annotations of a session
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: atalaya-session-report
+spec:
+  policyName: atalaya-session-report
+  validationActions: ["Deny", "Audit"]

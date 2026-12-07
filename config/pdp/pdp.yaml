@@ -1,0 +1,164 @@
+# Decision service for tool calls: the gateway asks it about every MCP call.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atalaya-pdp
+  namespace: atalaya-system
+---
+# It reads what it needs to tell who is calling (pods, claims, sessions, agents, namespaces)
+# and what they may do (connectors and grants), and it creates the approval requests.
+# It cannot decide them (no update), it writes no status, and it reads no Secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-pdp
+rules:
+- apiGroups: [""]
+  resources: ["pods", "namespaces"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agents", "agentsessions", "connectors", "connectorgrants", "agentpolicies", "policybindings"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["extensions.agents.x-k8s.io"]
+  resources: ["sandboxclaims"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["toolapprovals"]
+  # delete: withdraws the request of a call nobody is waiting for any more.
+  verbs: ["get", "list", "watch", "create", "delete"]
+# Model calls: which models a provider lists and what they cost, and the budgets, whose
+# accounts (status) this service keeps.
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["modelproviders", "budgets"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["budgets/status"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-pdp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-pdp
+subjects:
+- kind: ServiceAccount
+  name: atalaya-pdp
+  namespace: atalaya-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atalaya-pdp
+  namespace: atalaya-system
+  labels:
+    app.kubernetes.io/name: atalaya-pdp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atalaya-pdp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atalaya-pdp
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+    spec:
+      serviceAccountName: atalaya-pdp
+      # Calls held for approval are cut when the pod stops; give decisions in flight time to end.
+      terminationGracePeriodSeconds: 15
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: pdp
+        image: atalaya.local/pdp:dev
+        imagePullPolicy: IfNotPresent
+        args:
+        - --listen=:9001
+        - --metrics-bind-address=:9090
+        # Below the gateway's timeout for this service (30m, set by the operator).
+        - --max-approval-wait=25m
+        # Every decision is written to the audit database before it takes effect; a
+        # call whose record cannot be written is denied.
+        - --audit=postgres
+        env:
+        # The audit database (deploy/lab/postgres.sh). Without it, in this mode, every call is denied.
+        - name: ATALAYA_AUDIT_DSN
+          valueFrom:
+            secretKeyRef: { name: atalaya-audit-db, key: dsn, optional: true }
+        envFrom:
+        # Where the telemetry collector is (deploy/lab/observability.sh); optional.
+        - configMapRef: { name: atalaya-telemetry, optional: true }
+        ports:
+        - name: extmcp
+          containerPort: 9001
+        - name: model-authz
+          containerPort: 9002
+        - name: metrics
+          containerPort: 9090
+        livenessProbe:
+          httpGet: { path: /healthz, port: metrics }
+          initialDelaySeconds: 10
+        readinessProbe:
+          httpGet: { path: /readyz, port: metrics }
+          periodSeconds: 2
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits: { memory: 256Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+---
+# gRPC without TLS (HTTP/2 cleartext) inside the platform namespace; the appProtocol tells
+# the gateway so.
+apiVersion: v1
+kind: Service
+metadata:
+  name: atalaya-pdp
+  namespace: atalaya-system
+spec:
+  selector:
+    app.kubernetes.io/name: atalaya-pdp
+  ports:
+  - name: extmcp
+    port: 9001
+    targetPort: extmcp
+    appProtocol: kubernetes.io/h2c
+  # Authorization of model calls: plain HTTP.
+  - name: model-authz
+    port: 9002
+    targetPort: model-authz
+---
+# The service believes what its caller says about the token it verified, so only the
+# gateway may call it. Sandboxes cannot reach it either way: their own policy stops them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atalaya-pdp
+  namespace: atalaya-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atalaya-pdp
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          atalaya.dev/component: gateway
+    ports:
+    - { protocol: TCP, port: 9001 }
+    - { protocol: TCP, port: 9002 }
+  # Metrics, for whatever scrapes them.
+  - from:
+    - namespaceSelector: {}
+    ports:
+    - { protocol: TCP, port: 9090 }

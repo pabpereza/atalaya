@@ -1,0 +1,172 @@
+// The subset of Hubble's observer API (cilium/cilium v1.20.4, api/v1/observer/observer.proto
+// and api/v1/flow/flow.proto, Apache License 2.0) that the platform reads flows with: the
+// GetFlows call of Hubble Relay and the fields of a flow the Network view uses. Field
+// numbers and the service name are Hubble's; the messages of the "flow" package live in
+// this one to keep the file self-contained, which does not change the wire format. Fields
+// that are not listed are skipped when a flow is decoded. Kept here so that the platform
+// does not depend on Cilium's Go module.
+//
+// Part of Atalaya, developed as the Trabajo Fin de Estudios of the Grado en Ingeniería
+// Informática at UNIR (Universidad Internacional de La Rioja). Author: Pablo Pérez.
+syntax = "proto3";
+
+package observer;
+
+service Observer {
+  rpc GetFlows(GetFlowsRequest) returns (stream GetFlowsResponse);
+}
+
+message GetFlowsRequest {
+  // Number of flows to return; with follow, how many of the buffer come first.
+  uint64 number = 1;
+  bool follow = 3;
+  repeated FlowFilter blacklist = 5;
+  repeated FlowFilter whitelist = 6;
+  Timestamp since = 7;
+  Timestamp until = 8;
+  bool first = 9;
+}
+
+message GetFlowsResponse {
+  oneof response_types {
+    Flow flow = 1;
+    // node_status = 2 (Relay's own events) is not read.
+    LostEvent lost_events = 3;
+  }
+  string node_name = 1000;
+  Timestamp time = 1001;
+}
+
+// A filter matches a flow that matches every field set; the values of one field are alternatives.
+message FlowFilter {
+  repeated string source_pod = 2;
+  repeated Verdict verdict = 5;
+  // Kubernetes label selectors ("key", "key=value").
+  repeated string source_label = 10;
+}
+
+message Flow {
+  Timestamp time = 1;
+  Verdict verdict = 2;
+  IP IP = 5;
+  Layer4 l4 = 6;
+  Endpoint source = 8;
+  Endpoint destination = 9;
+  string node_name = 11;
+  repeated string destination_names = 14;
+  Layer7 l7 = 15;
+  Service destination_service = 21;
+  TrafficDirection traffic_direction = 22;
+  // DropReason on the wire: only its number is kept (133 and 181 are policy denials).
+  int32 drop_reason_desc = 25;
+  // google.protobuf.BoolValue on the wire.
+  BoolValue is_reply = 26;
+}
+
+enum Verdict {
+  VERDICT_UNKNOWN = 0;
+  FORWARDED = 1;
+  DROPPED = 2;
+  ERROR = 3;
+  AUDIT = 4;
+  REDIRECTED = 5;
+  TRACED = 6;
+  TRANSLATED = 7;
+}
+
+enum TrafficDirection {
+  TRAFFIC_DIRECTION_UNKNOWN = 0;
+  INGRESS = 1;
+  EGRESS = 2;
+}
+
+message IP {
+  string source = 1;
+  string destination = 2;
+}
+
+message Layer4 {
+  oneof protocol {
+    TCP TCP = 1;
+    UDP UDP = 2;
+    ICMP ICMPv4 = 3;
+    ICMP ICMPv6 = 4;
+    // SCTP on the wire: only its ports are read, which sit where UDP's do.
+    UDP SCTP = 5;
+  }
+}
+
+message TCP {
+  uint32 source_port = 1;
+  uint32 destination_port = 2;
+  TCPFlags flags = 3;
+}
+
+message TCPFlags {
+  bool FIN = 1;
+  bool SYN = 2;
+  bool RST = 3;
+  bool PSH = 4;
+  bool ACK = 5;
+}
+
+message UDP {
+  uint32 source_port = 1;
+  uint32 destination_port = 2;
+}
+
+message ICMP {
+  uint32 type = 1;
+  uint32 code = 2;
+}
+
+message Endpoint {
+  uint32 ID = 1;
+  uint32 identity = 2;
+  string namespace = 3;
+  // "k8s:key=value".
+  repeated string labels = 4;
+  string pod_name = 5;
+}
+
+message Service {
+  string name = 1;
+  string namespace = 2;
+}
+
+enum L7FlowType {
+  UNKNOWN_L7_TYPE = 0;
+  REQUEST = 1;
+  RESPONSE = 2;
+  SAMPLE = 3;
+}
+
+message Layer7 {
+  L7FlowType type = 1;
+  oneof record {
+    DNS dns = 100;
+  }
+}
+
+message DNS {
+  string query = 1;
+  repeated string ips = 2;
+  uint32 rcode = 6;
+  repeated string qtypes = 7;
+}
+
+message LostEvent {
+  int32 source = 1;
+  uint64 num_events_lost = 2;
+}
+
+// google.protobuf.Timestamp and BoolValue on the wire, declared here so that the file
+// imports nothing.
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+message BoolValue {
+  bool value = 1;
+}

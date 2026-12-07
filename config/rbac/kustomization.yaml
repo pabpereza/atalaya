@@ -1,0 +1,5 @@
+resources:
+- role.yaml
+- role_binding.yaml
+- leader_election.yaml
+- user_roles.yaml

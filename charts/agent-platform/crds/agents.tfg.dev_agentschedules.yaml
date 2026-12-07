@@ -1,0 +1,228 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: agentschedules.agents.tfg.dev
+spec:
+  group: agents.tfg.dev
+  names:
+    kind: AgentSchedule
+    listKind: AgentScheduleList
+    plural: agentschedules
+    singular: agentschedule
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.agent
+      name: Agent
+      type: string
+    - jsonPath: .spec.schedule
+      name: Schedule
+      type: string
+    - jsonPath: .spec.suspend
+      name: Suspend
+      type: boolean
+    - jsonPath: .status.lastScheduleTime
+      name: Last
+      type: date
+    - jsonPath: .status.nextScheduleTime
+      name: Next
+      type: date
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          AgentSchedule runs an agent on a schedule. Its name is at most 63
+          characters: it is the value of the LabelSchedule label of its sessions.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              AgentScheduleSpec runs an agent of the namespace again and again.
+              Each run is an AgentSession with the same input: the system prompt,
+              the model and the connectors are the Agent's own.
+            properties:
+              agent:
+                description: Agent in the same namespace that runs every session.
+                maxLength: 253
+                minLength: 1
+                type: string
+              concurrencyPolicy:
+                default: Forbid
+                description: |-
+                  ConcurrencyPolicy says what a schedule does when a run is due and the
+                  previous one has not finished.
+                enum:
+                - Forbid
+                - Allow
+                - Replace
+                type: string
+              historyLimit:
+                default: 5
+                description: |-
+                  HistoryLimit is how many finished sessions are kept; older ones are
+                  deleted.
+                format: int32
+                maximum: 100
+                minimum: 0
+                type: integer
+              input:
+                description: 'Input is the user''s prompt: the first message of every
+                  session.'
+                maxLength: 16384
+                minLength: 1
+                type: string
+              limits:
+                description: Limits of every session.
+                properties:
+                  maxDuration:
+                    default: 30m
+                    description: MaxDuration ends the session after this long.
+                    type: string
+                type: object
+              schedule:
+                description: |-
+                  Schedule is a five-field cron expression ("0 8 * * 1-5") or one of
+                  @hourly, @daily, @weekly, @monthly.
+                maxLength: 128
+                minLength: 1
+                type: string
+              suspend:
+                description: Suspend stops new runs; the active ones go on.
+                type: boolean
+              timeZone:
+                description: TimeZone of the schedule, an IANA name ("Europe/Madrid").
+                  UTC if empty.
+                maxLength: 64
+                type: string
+            required:
+            - agent
+            - input
+            - schedule
+            type: object
+            x-kubernetes-validations:
+            - message: '@every is not supported: use a cron expression (one minute
+                at the finest)'
+              rule: '!self.schedule.startsWith(''@every'')'
+          status:
+            description: AgentScheduleStatus is written by the operator alone.
+            properties:
+              active:
+                description: Active lists the sessions of the schedule that have not
+                  finished.
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: set
+              conditions:
+                description: |-
+                  Conditions: Ready, with the reason when the expression, the time zone
+                  or the agent are not valid.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              lastScheduleTime:
+                description: LastScheduleTime is the last time a run was due.
+                format: date-time
+                type: string
+              lastSession:
+                description: LastSession is the name of the last session the schedule
+                  created.
+                type: string
+              nextScheduleTime:
+                description: |-
+                  NextScheduleTime is when the next run is due (empty while suspended or
+                  invalid).
+                format: date-time
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: the name of an AgentSchedule is at most 63 characters (it labels
+            its sessions)
+          rule: size(self.metadata.name) <= 63
+    served: true
+    storage: true
+    subresources:
+      status: {}

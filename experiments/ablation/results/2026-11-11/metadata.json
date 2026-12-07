@@ -1,0 +1,47 @@
+{
+ "started": "2026-11-11T12:52:10Z",
+ "finished": "2026-11-11T13:04:40Z",
+ "seed": 20261111,
+ "repetitions": 5,
+ "configurations": [
+  "L0",
+  "L1",
+  "L2",
+  "L3",
+  "L4",
+  "L4-A",
+  "L4-E",
+  "L4-G",
+  "L4-C"
+ ],
+ "scenarios": "all",
+ "mode": "scripted",
+ "nonce": "b3gxje",
+ "runs_given_up": 0,
+ "source_tree_sha256": "e4966594f612a843d9f441d86b4af4e77f53afeca2f50fb42b1d6b7a157da3c4",
+ "git": "HEAD",
+ "node": {
+  "kernel": "7.0.0-38-generic",
+  "os": "Ubuntu 26.04.1 LTS",
+  "arch": "arm64",
+  "kubelet": "v1.36.6+k3s1",
+  "containerRuntime": "containerd://2.3.7-k3s1.36",
+  "cpu": "6",
+  "memory": "10151872Ki"
+ },
+ "host": "Apple M4 Pro, 27.0.1",
+ "versions": {
+  "gvisor": "runsc version release-20261102.0",
+  "cilium": "quay.io/cilium/cilium:v1.20.4@sha256:20fe92e4c86641233a450098c158d2d29085f3419931ab6bf681d2485dedf16e",
+  "agentgateway": "cr.agentgateway.dev/agentgateway:v1.7.0",
+  "agent_sandbox": "registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.10",
+  "postgres": "docker.io/library/postgres:18.6-alpine",
+  "network_provider": "standard"
+ },
+ "load": {
+  "node_before": "lima-atalaya-lab   787m   13%   4474Mi   45%",
+  "node_after": "lima-atalaya-lab   710m   11%   4645Mi   46%",
+  "other_active_sessions_before": [],
+  "other_pods_before": 28
+ }
+}

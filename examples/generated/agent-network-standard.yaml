@@ -1,0 +1,58 @@
+# Standard network provider: what exists in the cluster for the Agent "gvisor-agent".
+# The operator writes the rules and the proxy variables into the agent's sandbox template;
+# the sandbox runtime keeps this single NetworkPolicy for all the sandboxes of the agent.
+# Captured from the lab cluster. There is no DNS rule: the egress proxy is addressed by its
+# ClusterIP and resolves names itself. What each session may reach is decided in the proxy,
+# from the AgentPolicies bound to its agent (PolicyBinding).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gvisor-agent-network-policy
+  namespace: team-sre
+  ownerReferences:
+  - apiVersion: extensions.agents.x-k8s.io/v1beta1
+    blockOwnerDeletion: true
+    controller: true
+    kind: SandboxTemplate
+    name: gvisor-agent
+spec:
+  egress:
+  - ports:
+    - port: 3128
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: atalaya-system
+      podSelector:
+        matchLabels:
+          atalaya.dev/component: egress-proxy
+  - ports:
+    - port: 8080
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: atalaya-system
+      podSelector:
+        matchLabels:
+          atalaya.dev/component: gateway
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: atalaya-system
+      podSelector:
+        matchLabels:
+          atalaya.dev/component: gateway
+  podSelector:
+    matchLabels:
+      agents.x-k8s.io/sandbox-template-ref-hash: 01ca4eb9
+  policyTypes:
+  - Ingress
+  - Egress
+#
+# Environment of the agent container in every sandbox (the address is the proxy's ClusterIP):
+#   HTTPS_PROXY=http://10.43.17.146:3128   HTTP_PROXY=http://10.43.17.146:3128
+#   https_proxy=http://10.43.17.146:3128   http_proxy=http://10.43.17.146:3128
+#   NO_PROXY=localhost,127.0.0.1,::1,.svc,.cluster.local   (same in no_proxy)

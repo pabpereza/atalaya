@@ -1,0 +1,29 @@
+# Two agents for proof of concept P3: one with a warm pool, one that always starts cold.
+# They do nothing but accept connections on the agent port (8080): a sandbox is ready when
+# its agent listens (docs/api.md). A container that only sleeps would stay NotReady, its
+# sessions would wait 30 seconds, and its warm sandboxes would be replaced every 5 minutes.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: warm-agent
+  namespace: team-sre
+spec:
+  image: curlimages/curl:8.17.0
+  command: ["nc", "-lk", "-p", "8080", "-e", "/bin/true"]
+  requirements:
+    isolation: container        # kind has no gVisor; the lab cluster tests userspace-kernel
+  warmPool:
+    replicas: 2
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: cold-agent
+  namespace: team-sre
+spec:
+  image: curlimages/curl:8.17.0
+  command: ["nc", "-lk", "-p", "8080", "-e", "/bin/true"]
+  requirements:
+    isolation: container
+  warmPool:
+    replicas: 0

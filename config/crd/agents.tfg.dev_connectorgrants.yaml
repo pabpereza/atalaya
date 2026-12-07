@@ -1,0 +1,555 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: connectorgrants.agents.tfg.dev
+spec:
+  group: agents.tfg.dev
+  names:
+    kind: ConnectorGrant
+    listKind: ConnectorGrantList
+    plural: connectorgrants
+    singular: connectorgrant
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.connector
+      name: Connector
+      type: string
+    - jsonPath: .status.matchedAgents
+      name: Agents
+      type: integer
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: ConnectorGrant lets a set of agents use tools of a Connector.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              ConnectorGrantSpec says which agents may use which tools of a connector.
+              Without a matching grant rule every call is denied. For one call, the rules
+              of all the grants of the agent and of its AgentPolicies are evaluated:
+              any matching deny rule refuses it; otherwise it is allowed if
+              an allow rule matches, and it needs approval if any matching rule asks.
+            properties:
+              approvalTimeout:
+                default: 5m
+                description: |-
+                  ApprovalTimeout is how long a call waits for approval before it is
+                  rejected.
+                type: string
+              connector:
+                description: Connector this grant gives access to.
+                maxLength: 253
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: connector is immutable
+                  rule: self == oldSelf
+              deny:
+                description: Deny refuses the calls it matches, whatever any rule
+                  allows.
+                items:
+                  description: |-
+                    ToolMatch selects tool calls, to deny them or to hold them for approval.
+                    It names MCP tools (with optional conditions on the arguments) or, for
+                    http connectors, methods and paths.
+                  properties:
+                    connector:
+                      description: |-
+                        Connector the rule is about, by name; "*" is every connector. Required
+                        in an AgentPolicy; not allowed in a ConnectorGrant, whose connector it is.
+                      maxLength: 253
+                      type: string
+                    methods:
+                      description: Methods of an http connector call.
+                      items:
+                        description: HTTPMethod is an HTTP request method.
+                        enum:
+                        - GET
+                        - HEAD
+                        - POST
+                        - PUT
+                        - PATCH
+                        - DELETE
+                        type: string
+                      maxItems: 6
+                      type: array
+                      x-kubernetes-list-type: set
+                    name:
+                      description: Name of the rule, unique in its object. Audit events
+                        refer to it.
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+                      type: string
+                    paths:
+                      description: Paths under the connector's base URL, as in HTTPRule.
+                      items:
+                        maxLength: 512
+                        pattern: ^/[^\s?#]*$
+                        type: string
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-type: set
+                    tools:
+                      description: Tools by exact name; "*" covers every tool.
+                      items:
+                        maxLength: 128
+                        minLength: 1
+                        type: string
+                      maxItems: 64
+                      type: array
+                      x-kubernetes-list-type: set
+                    when:
+                      description: |-
+                        When lists conditions on the arguments; all must hold for the rule to
+                        match. Empty: the rule matches whatever the arguments.
+                      items:
+                        description: |-
+                          ArgumentCondition is one test on an argument of the call. Except for
+                          DoesNotExist and NotIn/NotMatches, a missing argument fails the condition.
+                        properties:
+                          argument:
+                            description: Argument name. Dots reach into nested objects
+                              ("filter.owner").
+                            maxLength: 256
+                            minLength: 1
+                            type: string
+                          operator:
+                            description: ArgumentOperator compares an argument of
+                              a tool call with the values of a condition.
+                            enum:
+                            - In
+                            - NotIn
+                            - Matches
+                            - NotMatches
+                            - HasPrefix
+                            - LessOrEqual
+                            - GreaterOrEqual
+                            - Exists
+                            - DoesNotExist
+                            type: string
+                          values:
+                            description: Values to compare with, written as strings.
+                            items:
+                              maxLength: 512
+                              type: string
+                            maxItems: 64
+                            type: array
+                            x-kubernetes-list-type: atomic
+                        required:
+                        - argument
+                        - operator
+                        type: object
+                        x-kubernetes-validations:
+                        - message: Exists and DoesNotExist take no values; every other
+                            operator needs at least one
+                          rule: 'self.operator in [''Exists'', ''DoesNotExist''] ?
+                            !has(self.values) || size(self.values) == 0 : has(self.values)
+                            && size(self.values) > 0'
+                        - message: LessOrEqual and GreaterOrEqual take exactly one
+                            value
+                          rule: '!(self.operator in [''LessOrEqual'', ''GreaterOrEqual''])
+                            || (has(self.values) && size(self.values) == 1)'
+                      maxItems: 32
+                      type: array
+                      x-kubernetes-list-type: atomic
+                  required:
+                  - name
+                  type: object
+                  x-kubernetes-validations:
+                  - message: a rule names tools, or HTTP methods and paths, but not
+                      both
+                    rule: (has(self.tools) && size(self.tools) > 0) != (has(self.methods)
+                      && size(self.methods) > 0)
+                  - message: methods and paths go together
+                    rule: (has(self.methods) && size(self.methods) > 0) == (has(self.paths)
+                      && size(self.paths) > 0)
+                  - message: conditions on the arguments only apply to tool rules
+                    rule: '!has(self.when) || size(self.when) == 0 || (has(self.tools)
+                      && size(self.tools) > 0)'
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              http:
+                description: HTTP are the rules by method and path, only for http
+                  connectors.
+                items:
+                  description: HTTPRule allows calls to an http connector by method
+                    and path.
+                  properties:
+                    methods:
+                      items:
+                        description: HTTPMethod is an HTTP request method.
+                        enum:
+                        - GET
+                        - HEAD
+                        - POST
+                        - PUT
+                        - PATCH
+                        - DELETE
+                        type: string
+                      maxItems: 6
+                      minItems: 1
+                      type: array
+                      x-kubernetes-list-type: set
+                    name:
+                      description: Name of the rule, unique in the grant (see ToolRule).
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+                      type: string
+                    paths:
+                      description: |-
+                        Paths under the connector's base URL. "*" matches one path segment and
+                        a trailing "/**" matches everything below.
+                      items:
+                        maxLength: 512
+                        pattern: ^/[^\s?#]*$
+                        type: string
+                      maxItems: 64
+                      minItems: 1
+                      type: array
+                      x-kubernetes-list-type: set
+                    requireApproval:
+                      description: RequireApproval holds the call until a person approves
+                        it.
+                      type: boolean
+                  required:
+                  - methods
+                  - name
+                  - paths
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              subjects:
+                description: Subjects are the agents the grant applies to (logical
+                  OR).
+                items:
+                  description: |-
+                    GrantSubject selects agents. Within one subject both selectors must match
+                    (AND); a grant applies to an agent that matches any of its subjects (OR).
+                  properties:
+                    agentSelector:
+                      description: |-
+                        AgentSelector matches the labels of the Agent object. Omitted: every
+                        agent of the selected namespaces.
+                      properties:
+                        matchExpressions:
+                          description: matchExpressions is a list of label selector
+                            requirements. The requirements are ANDed.
+                          items:
+                            description: |-
+                              A label selector requirement is a selector that contains values, a key, and an operator that
+                              relates the key and values.
+                            properties:
+                              key:
+                                description: key is the label key that the selector
+                                  applies to.
+                                type: string
+                              operator:
+                                description: |-
+                                  operator represents a key's relationship to a set of values.
+                                  Valid operators are In, NotIn, Exists and DoesNotExist.
+                                type: string
+                              values:
+                                description: |-
+                                  values is an array of string values. If the operator is In or NotIn,
+                                  the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                  the values array must be empty. This array is replaced during a strategic
+                                  merge patch.
+                                items:
+                                  type: string
+                                type: array
+                                x-kubernetes-list-type: atomic
+                            required:
+                            - key
+                            - operator
+                            type: object
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        matchLabels:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                            map is equivalent to an element of matchExpressions, whose key field is "key", the
+                            operator is "In", and the values array contains only "value". The requirements are ANDed.
+                          type: object
+                      type: object
+                      x-kubernetes-map-type: atomic
+                    namespaceSelector:
+                      description: |-
+                        NamespaceSelector matches the labels of the agent's namespace. Omitted:
+                        any namespace.
+                      properties:
+                        matchExpressions:
+                          description: matchExpressions is a list of label selector
+                            requirements. The requirements are ANDed.
+                          items:
+                            description: |-
+                              A label selector requirement is a selector that contains values, a key, and an operator that
+                              relates the key and values.
+                            properties:
+                              key:
+                                description: key is the label key that the selector
+                                  applies to.
+                                type: string
+                              operator:
+                                description: |-
+                                  operator represents a key's relationship to a set of values.
+                                  Valid operators are In, NotIn, Exists and DoesNotExist.
+                                type: string
+                              values:
+                                description: |-
+                                  values is an array of string values. If the operator is In or NotIn,
+                                  the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                  the values array must be empty. This array is replaced during a strategic
+                                  merge patch.
+                                items:
+                                  type: string
+                                type: array
+                                x-kubernetes-list-type: atomic
+                            required:
+                            - key
+                            - operator
+                            type: object
+                          type: array
+                          x-kubernetes-list-type: atomic
+                        matchLabels:
+                          additionalProperties:
+                            type: string
+                          description: |-
+                            matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                            map is equivalent to an element of matchExpressions, whose key field is "key", the
+                            operator is "In", and the values array contains only "value". The requirements are ANDed.
+                          type: object
+                      type: object
+                      x-kubernetes-map-type: atomic
+                  type: object
+                  x-kubernetes-validations:
+                  - message: a subject needs a namespaceSelector, an agentSelector
+                      or both
+                    rule: has(self.namespaceSelector) || has(self.agentSelector)
+                maxItems: 32
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: atomic
+              tools:
+                description: |-
+                  Tools are the rules for MCP tools, including "exec" of ssh connectors
+                  and the named operations of http connectors.
+                items:
+                  description: ToolRule allows calls to some tools of the connector.
+                  properties:
+                    name:
+                      description: |-
+                        Name of the rule, unique in the grant. Audit events and approvals refer
+                        to a rule as "<grant>/<name>".
+                      maxLength: 63
+                      pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+                      type: string
+                    requireApproval:
+                      description: RequireApproval holds the call until a person approves
+                        it.
+                      type: boolean
+                    tools:
+                      description: Tools this rule covers, by exact name; "*" covers
+                        every tool.
+                      items:
+                        maxLength: 128
+                        minLength: 1
+                        type: string
+                      maxItems: 64
+                      minItems: 1
+                      type: array
+                      x-kubernetes-list-type: set
+                    when:
+                      description: |-
+                        When lists conditions on the arguments; all must hold for the rule to
+                        match. Empty: the rule matches whatever the arguments.
+                      items:
+                        description: |-
+                          ArgumentCondition is one test on an argument of the call. Except for
+                          DoesNotExist and NotIn/NotMatches, a missing argument fails the condition.
+                        properties:
+                          argument:
+                            description: Argument name. Dots reach into nested objects
+                              ("filter.owner").
+                            maxLength: 256
+                            minLength: 1
+                            type: string
+                          operator:
+                            description: ArgumentOperator compares an argument of
+                              a tool call with the values of a condition.
+                            enum:
+                            - In
+                            - NotIn
+                            - Matches
+                            - NotMatches
+                            - HasPrefix
+                            - LessOrEqual
+                            - GreaterOrEqual
+                            - Exists
+                            - DoesNotExist
+                            type: string
+                          values:
+                            description: Values to compare with, written as strings.
+                            items:
+                              maxLength: 512
+                              type: string
+                            maxItems: 64
+                            type: array
+                            x-kubernetes-list-type: atomic
+                        required:
+                        - argument
+                        - operator
+                        type: object
+                        x-kubernetes-validations:
+                        - message: Exists and DoesNotExist take no values; every other
+                            operator needs at least one
+                          rule: 'self.operator in [''Exists'', ''DoesNotExist''] ?
+                            !has(self.values) || size(self.values) == 0 : has(self.values)
+                            && size(self.values) > 0'
+                        - message: LessOrEqual and GreaterOrEqual take exactly one
+                            value
+                          rule: '!(self.operator in [''LessOrEqual'', ''GreaterOrEqual''])
+                            || (has(self.values) && size(self.values) == 1)'
+                      maxItems: 32
+                      type: array
+                      x-kubernetes-list-type: atomic
+                  required:
+                  - name
+                  - tools
+                  type: object
+                maxItems: 32
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+            required:
+            - connector
+            - subjects
+            type: object
+            x-kubernetes-validations:
+            - message: at least one rule is required in tools or http
+              rule: (has(self.tools) && size(self.tools) > 0) || (has(self.http) &&
+                size(self.http) > 0)
+            - message: rule names must be unique across tools and http
+              rule: '!has(self.tools) || !has(self.http) || self.tools.all(t, !self.http.exists(h,
+                h.name == t.name))'
+            - message: rule names must be unique across tools, http and deny
+              rule: '!has(self.deny) || self.deny.all(d, (!has(self.tools) || !self.tools.exists(t,
+                t.name == d.name)) && (!has(self.http) || !self.http.exists(h, h.name
+                == d.name)))'
+            - message: deny rules of a grant apply to its own connector and name none
+              rule: '!has(self.deny) || self.deny.all(d, !has(d.connector) || size(d.connector)
+                == 0)'
+          status:
+            description: |-
+              ConnectorGrantStatus is the observed state of a ConnectorGrant. The
+              resulting permissions of each agent are in Agent.status.effectivePermissions.
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              matchedAgents:
+                description: MatchedAgents is the number of agents the subjects select.
+                format: int32
+                type: integer
+              observedGeneration:
+                format: int64
+                type: integer
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

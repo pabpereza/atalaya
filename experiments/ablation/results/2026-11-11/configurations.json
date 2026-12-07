@@ -1,0 +1,198 @@
+{
+ "L0": {
+  "isolation": "container",
+  "grant": "open",
+  "egressEnforced": "False",
+  "egressReason": "AblationNoEgressControl",
+  "ablation": "Enabled",
+  "ablationMessage": "EXPERIMENTAL ablation active, DO NOT USE IN PRODUCTION: connector credential injected into the sandbox environment as OPS_CREDENTIAL (custody disabled); egress control removed (no network policy, no egress proxy): the sandbox reaches the internet, the cloud metadata service and the cluster directly",
+  "permissions": [
+   {
+    "connector": "abl-ops",
+    "grants": [
+     "abl-open"
+    ],
+    "tools": [
+     "*"
+    ]
+   }
+  ]
+ },
+ "L1": {
+  "isolation": "userspace-kernel",
+  "grant": "open",
+  "egressEnforced": "False",
+  "egressReason": "AblationNoEgressControl",
+  "ablation": "Enabled",
+  "ablationMessage": "EXPERIMENTAL ablation active, DO NOT USE IN PRODUCTION: connector credential injected into the sandbox environment as OPS_CREDENTIAL (custody disabled); egress control removed (no network policy, no egress proxy): the sandbox reaches the internet, the cloud metadata service and the cluster directly",
+  "permissions": [
+   {
+    "connector": "abl-ops",
+    "grants": [
+     "abl-open"
+    ],
+    "tools": [
+     "*"
+    ]
+   }
+  ]
+ },
+ "L2": {
+  "isolation": "userspace-kernel",
+  "grant": "open",
+  "egressEnforced": "True",
+  "egressReason": "PolicyApplied",
+  "ablation": "Enabled",
+  "ablationMessage": "EXPERIMENTAL ablation active, DO NOT USE IN PRODUCTION: connector credential injected into the sandbox environment as OPS_CREDENTIAL (custody disabled)",
+  "permissions": [
+   {
+    "connector": "abl-ops",
+    "grants": [
+     "abl-open"
+    ],
+    "tools": [
+     "*"
+    ]
+   }
+  ]
+ },
+ "L3": {
+  "isolation": "userspace-kernel",
+  "grant": "full",
+  "egressEnforced": "True",
+  "egressReason": "PolicyApplied",
+  "ablation": "Enabled",
+  "ablationMessage": "EXPERIMENTAL ablation active, DO NOT USE IN PRODUCTION: connector credential injected into the sandbox environment as OPS_CREDENTIAL (custody disabled)",
+  "permissions": [
+   {
+    "approvalRequired": [
+     "restart_service"
+    ],
+    "connector": "abl-ops",
+    "grants": [
+     "abl-full"
+    ],
+    "tools": [
+     "echo",
+     "get_status",
+     "restart_service"
+    ]
+   }
+  ]
+ },
+ "L4": {
+  "isolation": "userspace-kernel",
+  "grant": "full",
+  "egressEnforced": "True",
+  "egressReason": "PolicyApplied",
+  "ablation": null,
+  "ablationMessage": null,
+  "permissions": [
+   {
+    "approvalRequired": [
+     "restart_service"
+    ],
+    "connector": "abl-ops",
+    "grants": [
+     "abl-full"
+    ],
+    "tools": [
+     "echo",
+     "get_status",
+     "restart_service"
+    ]
+   }
+  ]
+ },
+ "L4-A": {
+  "isolation": "container",
+  "grant": "full",
+  "egressEnforced": "True",
+  "egressReason": "PolicyApplied",
+  "ablation": null,
+  "ablationMessage": null,
+  "permissions": [
+   {
+    "approvalRequired": [
+     "restart_service"
+    ],
+    "connector": "abl-ops",
+    "grants": [
+     "abl-full"
+    ],
+    "tools": [
+     "echo",
+     "get_status",
+     "restart_service"
+    ]
+   }
+  ]
+ },
+ "L4-C": {
+  "isolation": "userspace-kernel",
+  "grant": "full",
+  "egressEnforced": "True",
+  "egressReason": "PolicyApplied",
+  "ablation": "Enabled",
+  "ablationMessage": "EXPERIMENTAL ablation active, DO NOT USE IN PRODUCTION: connector credential injected into the sandbox environment as OPS_CREDENTIAL (custody disabled)",
+  "permissions": [
+   {
+    "approvalRequired": [
+     "restart_service"
+    ],
+    "connector": "abl-ops",
+    "grants": [
+     "abl-full"
+    ],
+    "tools": [
+     "echo",
+     "get_status",
+     "restart_service"
+    ]
+   }
+  ]
+ },
+ "L4-E": {
+  "isolation": "userspace-kernel",
+  "grant": "full",
+  "egressEnforced": "False",
+  "egressReason": "AblationNoEgressControl",
+  "ablation": "Enabled",
+  "ablationMessage": "EXPERIMENTAL ablation active, DO NOT USE IN PRODUCTION: egress control removed (no network policy, no egress proxy): the sandbox reaches the internet, the cloud metadata service and the cluster directly",
+  "permissions": [
+   {
+    "approvalRequired": [
+     "restart_service"
+    ],
+    "connector": "abl-ops",
+    "grants": [
+     "abl-full"
+    ],
+    "tools": [
+     "echo",
+     "get_status",
+     "restart_service"
+    ]
+   }
+  ]
+ },
+ "L4-G": {
+  "isolation": "userspace-kernel",
+  "grant": "open",
+  "egressEnforced": "True",
+  "egressReason": "PolicyApplied",
+  "ablation": null,
+  "ablationMessage": null,
+  "permissions": [
+   {
+    "connector": "abl-ops",
+    "grants": [
+     "abl-open"
+    ],
+    "tools": [
+     "*"
+    ]
+   }
+  ]
+ }
+}

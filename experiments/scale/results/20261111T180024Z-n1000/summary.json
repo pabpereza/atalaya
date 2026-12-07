@@ -1,0 +1,331 @@
+{
+  "agents": {
+    "seconds": 70.390958958,
+    "latency": {
+      "requested": 1000,
+      "ready": 1000,
+      "mean_s": 0.020081910359000008,
+      "p50_s": 0.01699875,
+      "p95_s": 0.035499042,
+      "p99_s": 0.06099,
+      "max_s": 0.101545583,
+      "wall_s": 49.966266375000004,
+      "throughput_per_s": 20.01350255980578
+    },
+    "operator_controllers": {
+      "agent": {
+        "reconciles": 2950,
+        "errors": 14,
+        "reconcile_duration": {
+          "count": 2950,
+          "mean_s": 0.01290013573559321,
+          "p50_s": 0.01353344768439108,
+          "p95_s": 0.02491852487135506,
+          "p99_s": 0.047233606557377045
+        },
+        "queue_wait": {
+          "count": 2950,
+          "mean_s": 0.006909171369491317,
+          "p50_s": 0.004373182552504039,
+          "p95_s": 0.08106276747503566,
+          "p99_s": 0.09621255349500714
+        }
+      }
+    },
+    "processes": {
+      "egress-proxy": {
+        "cpu_seconds": 1.1499999999999986,
+        "cpu_cores_avg": 0.016337325375637604,
+        "rss_bytes_start": 56221696,
+        "rss_bytes_end": 62078976,
+        "go_heap_inuse_bytes_end": 20430848,
+        "goroutines_end": 85
+      },
+      "operator": {
+        "cpu_seconds": 12.670000000000002,
+        "cpu_cores_avg": 0.17999470652985108,
+        "rss_bytes_start": 73121792,
+        "rss_bytes_end": 105566208,
+        "go_heap_inuse_bytes_end": 51068928,
+        "goroutines_end": 244
+      },
+      "pdp": {
+        "cpu_seconds": 1.1999999999999957,
+        "cpu_cores_avg": 0.017047643870230503,
+        "rss_bytes_start": 80183296,
+        "rss_bytes_end": 80965632,
+        "go_heap_inuse_bytes_end": 28303360,
+        "goroutines_end": 120
+      }
+    },
+    "api_server": {
+      "requests_by_verb": {
+        "CONNECT": 108,
+        "GET": 8918,
+        "LIST": 3,
+        "PATCH": 2152,
+        "POST": 5340,
+        "PUT": 5095,
+        "WATCH": 44
+      },
+      "requests_total": 21660,
+      "requests_per_s": 307.7099718576617,
+      "latency_by_verb": {
+        "GET": {
+          "count": 8918,
+          "mean_s": 0.0006639852187710283,
+          "p50_s": 0.002505056179775281,
+          "p95_s": 0.004759606741573034,
+          "p99_s": 0.004960011235955056
+        },
+        "LIST": {
+          "count": 3,
+          "mean_s": 0.0018776340000007015,
+          "p50_s": 0.0025,
+          "p95_s": 0.00475,
+          "p99_s": 0.0049499999999999995
+        },
+        "PATCH": {
+          "count": 2152,
+          "mean_s": 0.0036908372132899844,
+          "p50_s": 0.003084862385321101,
+          "p95_s": 0.019834567901234564,
+          "p99_s": 0.024085432098765434
+        },
+        "POST": {
+          "count": 5340,
+          "mean_s": 0.0019628910088014886,
+          "p50_s": 0.002620215897939156,
+          "p95_s": 0.004978410206084397,
+          "p99_s": 0.020704918032786884
+        },
+        "PUT": {
+          "count": 5095,
+          "mean_s": 0.0030144689275760834,
+          "p50_s": 0.0027726382237701352,
+          "p95_s": 0.015030549898166996,
+          "p99_s": 0.023331975560081465
+        }
+      },
+      "errors_5xx_429": 0
+    }
+  },
+  "environment": {
+    "agent_sandbox": "registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.10",
+    "cilium": "quay.io/cilium/operator-generic:v1.20.4@sha256:7a7a3489dc66ad67e420d285c8a8d2e169b0957ad15e120f593d27081bf38d82",
+    "host": {
+      "cpus": 14,
+      "load_average_1m_5m_15m": [
+        14.3,
+        10.12,
+        12.59
+      ]
+    },
+    "kubernetes": "v1.36.6+k3s1",
+    "kwok": "v0.8.0",
+    "label": "After (narrowed events, 4 workers per controller: the default)",
+    "node": {
+      "arch": "arm64",
+      "container_runtime": "containerd://2.3.7-k3s1.36",
+      "cpu": "6",
+      "kernel": "7.0.0-38-generic",
+      "memory": "10151872Ki",
+      "name": "lima-atalaya-lab",
+      "os": "Ubuntu 26.04.1 LTS"
+    },
+    "operator_args": [
+      "--leader-elect",
+      "--health-probe-bind-address=:8081",
+      "--zap-devel=false",
+      "--network-provider=standard",
+      "--metrics-bind-address=:9090"
+    ],
+    "operator_image": "atalaya.local/operator:dev",
+    "operator_image_id": "sha256:613dd231d729684d8c4e59cf4253f7e98ad6884ba30e3209f159ff7fc9f1c378",
+    "pods_per_simulated_node": 200,
+    "simulated_nodes": 6,
+    "source": "uncommitted"
+  },
+  "parameters": {
+    "agents": 1000,
+    "isolation": "microvm",
+    "rate_per_s": 20,
+    "sessions": 1000,
+    "settle_s": 20,
+    "timeout_s": 1300,
+    "warm_per_agent": 0
+  },
+  "peaks": {
+    "egress-proxy/cpu_seconds_total": 36.56,
+    "egress-proxy/rss_bytes": 82530304,
+    "operator/active_workers/agent": 2,
+    "operator/active_workers/agentsession": 4,
+    "operator/cpu_seconds_total": 38.31,
+    "operator/rss_bytes": 123592704,
+    "operator/workqueue_depth/agent": 1,
+    "operator/workqueue_depth/agentsession": 638,
+    "pdp/cpu_seconds_total": 44.31,
+    "pdp/rss_bytes": 96653312,
+    "pod/agent-sandbox-system/agent-sandbox-controller/cpu_cores": 0.324700518,
+    "pod/agent-sandbox-system/agent-sandbox-controller/memory_bytes": 107925504,
+    "pod/agentgateway-system/agentgateway/cpu_cores": 0.260343215,
+    "pod/agentgateway-system/agentgateway/memory_bytes": 134270976,
+    "pod/atalaya-system/atalaya-bff/cpu_cores": 0.045337342,
+    "pod/atalaya-system/atalaya-bff/memory_bytes": 27172864,
+    "pod/atalaya-system/atalaya-egress-proxy-74cf66/cpu_cores": 0.091600781,
+    "pod/atalaya-system/atalaya-egress-proxy-74cf66/memory_bytes": 47312896,
+    "pod/atalaya-system/atalaya-gateway/cpu_cores": 0.019220573,
+    "pod/atalaya-system/atalaya-gateway/memory_bytes": 37625856,
+    "pod/atalaya-system/atalaya-http-connector/cpu_cores": 0.004878914000000001,
+    "pod/atalaya-system/atalaya-http-connector/memory_bytes": 19951616,
+    "pod/atalaya-system/atalaya-operator/cpu_cores": 0.341353601,
+    "pod/atalaya-system/atalaya-operator/memory_bytes": 84041728,
+    "pod/atalaya-system/atalaya-package-mirror/cpu_cores": 0.094668259,
+    "pod/atalaya-system/atalaya-package-mirror/memory_bytes": 47939584,
+    "pod/atalaya-system/atalaya-pdp/cpu_cores": 0.091735116,
+    "pod/atalaya-system/atalaya-pdp/memory_bytes": 54882304,
+    "pod/atalaya-system/atalaya-postgres/cpu_cores": 0.066342835,
+    "pod/atalaya-system/atalaya-postgres/memory_bytes": 32808960,
+    "pod/atalaya-system/atalaya-secret-sync/cpu_cores": 0.002582642,
+    "pod/atalaya-system/atalaya-secret-sync/memory_bytes": 17457152,
+    "pod/atalaya-system/atalaya-ssh-connector/cpu_cores": 0.004540868,
+    "pod/atalaya-system/atalaya-ssh-connector/memory_bytes": 19968000,
+    "pod/kube-system/cilium-envoy/cpu_cores": 0.008179019000000001,
+    "pod/kube-system/cilium-envoy/memory_bytes": 27598848,
+    "pod/kube-system/cilium-operator/cpu_cores": 0.03463447,
+    "pod/kube-system/cilium-operator/memory_bytes": 65359872,
+    "pod/kube-system/cilium/cpu_cores": 0.11852939800000001,
+    "pod/kube-system/cilium/memory_bytes": 443207680,
+    "pod/kube-system/coredns/cpu_cores": 0.007046087,
+    "pod/kube-system/coredns/memory_bytes": 26816512,
+    "pod/kube-system/hubble-relay/cpu_cores": 0.005026579000000001,
+    "pod/kube-system/hubble-relay/memory_bytes": 27840512,
+    "pod/kube-system/kwok-controller/cpu_cores": 0.07441692100000001,
+    "pod/kube-system/kwok-controller/memory_bytes": 21757952,
+    "pod/kube-system/local-path-provisioner/cpu_cores": 0.002967739,
+    "pod/kube-system/local-path-provisioner/memory_bytes": 18845696,
+    "pod/kube-system/metrics-server/cpu_cores": 0.020861575,
+    "pod/kube-system/metrics-server/memory_bytes": 35954688
+  },
+  "sessions": {
+    "seconds": 105.948755792,
+    "latency": {
+      "requested": 1000,
+      "ready": 1000,
+      "mean_s": 21.250419323378992,
+      "p50_s": 18.508307041,
+      "p95_s": 38.636510167,
+      "p99_s": 39.358160375,
+      "max_s": 39.537851416,
+      "wall_s": 85.511069834,
+      "throughput_per_s": 11.694392339392657
+    },
+    "operator_controllers": {
+      "agentsession": {
+        "reconciles": 3924,
+        "errors": 7,
+        "reconcile_duration": {
+          "count": 3924,
+          "mean_s": 0.09159917312512754,
+          "p50_s": 0.06451063829787235,
+          "p95_s": 0.23616666666666658,
+          "p99_s": 0.49599999999999944
+        },
+        "queue_wait": {
+          "count": 3924,
+          "mean_s": 9.357507409187058,
+          "p50_s": 7.8533501896333755,
+          "p95_s": 87.35100286532949,
+          "p99_s": 97.4702005730659
+        }
+      }
+    },
+    "processes": {
+      "egress-proxy": {
+        "cpu_seconds": 6.670000000000002,
+        "cpu_cores_avg": 0.06295496299262479,
+        "rss_bytes_start": 62078976,
+        "rss_bytes_end": 82530304,
+        "go_heap_inuse_bytes_end": 39886848,
+        "goroutines_end": 84
+      },
+      "operator": {
+        "cpu_seconds": 19.9,
+        "cpu_cores_avg": 0.18782665120738126,
+        "rss_bytes_start": 105566208,
+        "rss_bytes_end": 123592704,
+        "go_heap_inuse_bytes_end": 70344704,
+        "goroutines_end": 243
+      },
+      "pdp": {
+        "cpu_seconds": 6.93,
+        "cpu_cores_avg": 0.06540897954106292,
+        "rss_bytes_start": 80965632,
+        "rss_bytes_end": 96784384,
+        "go_heap_inuse_bytes_end": 48160768,
+        "goroutines_end": 118
+      }
+    },
+    "api_server": {
+      "requests_by_verb": {
+        "APPLY": 8016,
+        "CONNECT": 162,
+        "GET": 8317,
+        "LIST": 7,
+        "PATCH": 11832,
+        "POST": 9341,
+        "PUT": 11717,
+        "WATCH": 134
+      },
+      "requests_total": 49526,
+      "requests_per_s": 467.4523983767218,
+      "latency_by_verb": {
+        "APPLY": {
+          "count": 8016,
+          "mean_s": 0.0163221234094311,
+          "p50_s": 0.014038720863032171,
+          "p95_s": 0.04617222222222221,
+          "p99_s": 0.09617171717171716
+        },
+        "GET": {
+          "count": 8317,
+          "mean_s": 0.010818759952025971,
+          "p50_s": 0.004839967411545624,
+          "p95_s": 0.040064606741573014,
+          "p99_s": 0.0969367469879518
+        },
+        "LIST": {
+          "count": 7,
+          "mean_s": 0.059315138000004354,
+          "p50_s": 0.021666666666666667,
+          "p95_s": 0.18833333333333332,
+          "p99_s": 0.19766666666666666
+        },
+        "PATCH": {
+          "count": 11832,
+          "mean_s": 0.0363901915335531,
+          "p50_s": 0.021358687433842432,
+          "p95_s": 0.11601593625497998,
+          "p99_s": 0.30233663366336616
+        },
+        "POST": {
+          "count": 9341,
+          "mean_s": 0.031241362618349262,
+          "p50_s": 0.017848883572567784,
+          "p95_s": 0.12114182692307683,
+          "p99_s": 0.2969999999999998
+        },
+        "PUT": {
+          "count": 11717,
+          "mean_s": 0.01734376190637518,
+          "p50_s": 0.014269698910954517,
+          "p95_s": 0.04617779078844651,
+          "p99_s": 0.09942572463768114
+        }
+      },
+      "errors_5xx_429": 0
+    }
+  },
+  "sessions_routed_at_end": 1000,
+  "started_at": "2026-11-11T18:00:40Z"
+}

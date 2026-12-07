@@ -1,0 +1,184 @@
+# Resources the browser checks of the consoles run against (web/e2e): the reference agent,
+# scripted and with a model, a test MCP server behind a connector with a grant that holds one
+# tool for approval, a test model, an agent policy with its binding and a budget. Modelled on
+# experiments/e2e/manifests.yaml, under names of its own so that both can run in the same lab.
+# The Secrets with the credentials are created by setup.sh.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: console-demo
+  labels:
+    team: console-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp
+  namespace: console-demo
+spec:
+  selector:
+    matchLabels: { app: mcp }
+  template:
+    metadata:
+      labels: { app: mcp }
+    spec:
+      containers:
+      - name: mcp
+        image: atalaya.local/testbed:dev
+        args: ["mcp-server", "-credential-header=X-Api-Key", "-credential-prefix="]
+        env:
+        - name: MCP_CREDENTIAL
+          valueFrom:
+            secretKeyRef: { name: mcp-credential, key: token }
+        readinessProbe:
+          httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp
+  namespace: console-demo
+spec:
+  selector: { app: mcp }
+  ports:
+  - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm
+  namespace: console-demo
+spec:
+  selector:
+    matchLabels: { app: llm }
+  template:
+    metadata:
+      labels: { app: llm }
+    spec:
+      containers:
+      - name: llm
+        image: atalaya.local/testbed:dev
+        args: ["llm"]
+        env:
+        - name: LLM_API_KEY
+          valueFrom:
+            secretKeyRef: { name: llm-key, key: apiKey }
+        readinessProbe:
+          httpGet: { path: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm
+  namespace: console-demo
+spec:
+  selector: { app: llm }
+  ports:
+  - port: 8080
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ModelProvider
+metadata:
+  name: demo-llm
+spec:
+  type: openai-compatible
+  url: http://llm.console-demo.svc.cluster.local:8080/v1
+  auth:
+    secretRef: { store: kubernetes, path: console-demo-llm-key, key: apiKey }
+  models:
+  - name: test-model
+    priceEURPerMTokens: { input: "1", output: "2" }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: demo-ops
+spec:
+  type: mcp
+  description: Test MCP server; its tools only return their arguments.
+  mcp:
+    url: http://mcp.console-demo.svc.cluster.local:8080/mcp
+    auth:
+      type: header
+      name: X-Api-Key
+      secretRef: { store: kubernetes, path: console-demo-mcp-credential, key: token }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: demo-ops
+spec:
+  connector: demo-ops
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: console-demo }
+    agentSelector:
+      matchLabels: { demo: reference }
+  tools:
+  - name: read
+    tools: [get_status, echo]
+  - name: restart-with-approval
+    tools: [restart_service]
+    requireApproval: true
+  approvalTimeout: 10m
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: reference
+  namespace: console-demo
+  labels: { demo: reference }
+spec:
+  image: atalaya.local/reference-agent:dev
+  command: ["/ko-app/reference-agent", "--mode=scripted"]
+  requirements:
+    isolation: ${ISOLATION}
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: reference-llm
+  namespace: console-demo
+  labels: { demo: reference }
+spec:
+  image: atalaya.local/reference-agent:dev
+  command: ["/ko-app/reference-agent", "--mode=llm", "--model-provider=demo-llm", "--model=test-model", "--connectors=demo-ops", "--seed=7"]
+  model: { provider: demo-llm, name: test-model }
+  requirements:
+    isolation: ${ISOLATION}
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: web
+  namespace: console-demo
+spec:
+  description: Sites the agents of the demo may reach
+  egress:
+    allow:
+    - hosts: ["example.com"]
+      ports: [443]
+    deny:
+    - hosts: ["pastebin.com"]
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: web-everyone
+  namespace: console-demo
+spec:
+  policies:
+  - name: web
+  agentSelector: {}
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Budget
+metadata:
+  name: models
+  namespace: console-demo
+spec:
+  scope: PerAgent
+  period: Daily
+  limits:
+    tokens: 200000
+    costEUR: "1.00"

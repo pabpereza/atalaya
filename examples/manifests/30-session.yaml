@@ -1,0 +1,19 @@
+# A working session. Created from the consoles, with kubectl or with the kubectl-agents plugin.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSession
+metadata:
+  generateName: sre-agent-
+  namespace: team-sre
+spec:
+  agent: sre-agent
+  input: "Find out why nginx is failing in staging"
+  limits:
+    maxDuration: 30m
+# Status written by the operator, for example:
+# status:
+#   phase: AwaitingApproval          # Pending | Working | AwaitingInput | AwaitingApproval | Paused | Completed | Failed | Cancelled
+#   sandbox: sre-agent-x7k2p
+#   pendingApprovals:
+#   - name: sre-agent-x7k2p-4f9c
+#     connector: dynatrace-prod
+#     tool: create_maintenance_window

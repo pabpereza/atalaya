@@ -1,0 +1,92 @@
+# Resources of one team (namespace scope), managed by the SRE team.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-sre
+  labels: { team: sre }
+---
+# A reusable policy: it names no agents; the PolicyBinding below applies it.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: sre-egress
+  namespace: team-sre
+spec:
+  description: Documentation sites the incident responders may read.
+  egress:
+    # Every allowed host is also a possible exfiltration channel: the evaluation measures it.
+    allow:
+    - hosts: ["docs.nginx.com", "*.wikipedia.org"]   # ports default to 443
+    - hosts: ["example.com"]
+      ports: [443, 80]
+    deny:                                            # wins over any allow, of any policy
+    - hosts: ["donate.wikipedia.org"]                # no ports: every port
+---
+# Another policy, about tools. It never gives access to a connector (only a ConnectorGrant
+# does): it refuses calls, or holds them for a person, whatever the grants allow.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentPolicy
+metadata:
+  name: sre-guardrails
+  namespace: team-sre
+spec:
+  description: No maintenance windows in production; every SSH command waits for a person.
+  tools:
+    deny:
+    - name: no-production-windows
+      connector: dynatrace-prod
+      tools: [create_maintenance_window]
+      when:
+      - { argument: environment, operator: In, values: [production] }
+    requireApproval:
+    - name: ssh-needs-a-person
+      connector: ssh-staging
+      tools: [exec]
+    approvalTimeout: 10m
+---
+# Applies both policies to the responders of the namespace. Several bindings may name the
+# same policy, and an agent may be bound through several bindings.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: sre-responders
+  namespace: team-sre
+spec:
+  policies:
+  - name: sre-egress
+  - name: sre-guardrails
+  agentSelector:                     # and/or agents: [sre-agent], by name
+    matchLabels: { role: responder }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Budget
+metadata:
+  name: sre-budget
+  namespace: team-sre
+spec:
+  agentSelector:
+    matchLabels: { role: responder }
+  scope: PerAgent
+  period: Monthly
+  limits:
+    tokens: 200000
+    costEUR: "5"
+  alertThresholds: [80, 100]
+  onExceeded: Pause
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: sre-agent
+  namespace: team-sre
+  labels: { role: responder, app: incident-responder }   # labels are what grants and policies select
+spec:
+  image: ghcr.io/tfg/incident-responder:0.1
+  adapter: a2a-native
+  model: { provider: local, name: qwen2.5-3b }
+  requirements:
+    isolation: userspace-kernel      # the operator picks the RuntimeClass
+  warmPool:
+    replicas: 2                      # sandboxes kept ready
+  resources:
+    limits: { cpu: "1", memory: 2Gi }

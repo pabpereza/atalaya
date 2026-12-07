@@ -1,0 +1,41 @@
+# Platform objects (cluster scope), managed by the platform administrator.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc                       # isolation level userspace-kernel
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ModelProvider
+metadata:
+  name: local
+spec:
+  type: openai-compatible
+  url: http://llm-local.platform-models:8000/v1
+  models:
+  - name: qwen2.5-3b
+    priceEURPerMTokens: { input: "0", output: "0" }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ModelProvider
+metadata:
+  name: anthropic
+spec:
+  type: anthropic
+  auth:
+    secretRef: { store: openbao, path: platform/models/anthropic }   # only the LLM gateway reads it
+  models:
+  - name: claude-sonnet-5-5
+    priceEURPerMTokens: { input: "2.75", output: "13.75" }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ClusterEgressPolicy
+metadata:
+  name: platform-ceiling
+spec:
+  # Global ceiling: no AgentPolicy can get past it. Loopback, link-local, private and
+  # cluster addresses are always denied; these add to them.
+  deny:
+    cidrs: ["100.64.0.0/10", "198.18.0.0/15"]
+    hosts: ["*.internal.example.com"]
+  allowedPorts: [443, 80]

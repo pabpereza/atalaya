@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 860" width="1240" height="860" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
+<rect width="1240" height="860" fill="#ffffff"/>
+<text x="30" y="38" text-anchor="start" font-size="20" font-weight="700" fill="#1b2330">Plataforma de ejecución de agentes de IA segura y observable por diseño</text>
+<text x="30" y="60" text-anchor="start" font-size="13" font-weight="400" fill="#4a5568">Capa de gobierno sobre agent-sandbox · libertad dentro del sandbox, control fuera</text>
+<rect x="640" y="92" width="16" height="13" rx="3" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="664" y="103" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">Lo construye el TFG</text>
+<rect x="640" y="112" width="16" height="13" rx="3" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="664" y="123" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">Se reutiliza (open source)</text>
+<rect x="640" y="132" width="16" height="13" rx="3" fill="#fff1d6" stroke="#d98a1f" stroke-width="1.5"/>
+<text x="664" y="143" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">Zona no confiable: el agente</text>
+<rect x="30" y="180" width="940" height="545" rx="12" fill="#fafbfc" stroke="#4a5568" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="955" y="200" text-anchor="end" font-size="12" font-weight="700" fill="#4a5568">Clúster Kubernetes</text>
+<rect x="55" y="95" width="133" height="50" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="121.5" y="117.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Headlamp + plugin</text>
+<text x="121.5" y="132.0" text-anchor="middle" font-size="10.5" fill="#4a5568">consola en Kubernetes</text>
+<rect x="198" y="95" width="133" height="50" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="264.5" y="117.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Consola web propia</text>
+<text x="264.5" y="132.0" text-anchor="middle" font-size="10.5" fill="#4a5568">mismo BFF</text>
+<rect x="341" y="95" width="133" height="50" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="407.5" y="117.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">kubectl / Flux</text>
+<text x="407.5" y="132.0" text-anchor="middle" font-size="10.5" fill="#4a5568">como código</text>
+<line x1="121" y1="145" x2="121" y2="213" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<line x1="264" y1="145" x2="264" y2="213" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<line x1="407" y1="145" x2="407" y2="213" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<circle cx="188" cy="95" r="10" fill="#1b2330"/><text x="188" y="99" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1</text>
+<rect x="55" y="215" width="420" height="80" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="265.0" y="252.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">API server + CRDs de la plataforma</text>
+<text x="265.0" y="267.0" text-anchor="middle" font-size="10.5" fill="#4a5568">Agent · AgentSession · Connector · ConnectorGrant · AgentPolicy · Budget…</text>
+<rect x="525" y="215" width="180" height="80" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="615.0" y="252.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Operador</text>
+<text x="615.0" y="267.0" text-anchor="middle" font-size="10.5" fill="#4a5568">traduce los CRDs</text>
+<rect x="755" y="215" width="190" height="80" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="850.0" y="252.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">BFF + auditoría</text>
+<text x="850.0" y="267.0" text-anchor="middle" font-size="10.5" fill="#4a5568">sesiones en vivo · PostgreSQL</text>
+<line x1="475" y1="255" x2="523" y2="255" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<text x="499" y="247" text-anchor="middle" font-size="10.5" fill="#374151">reconcilia</text>
+<circle cx="705" cy="215" r="10" fill="#1b2330"/><text x="705" y="219" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">2</text>
+<circle cx="945" cy="215" r="10" fill="#1b2330"/><text x="945" y="219" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">6</text>
+<line x1="615" y1="295" x2="615" y2="320" stroke="#374151" stroke-width="1.6"/>
+<line x1="157" y1="320" x2="832" y2="320" stroke="#374151" stroke-width="1.6"/>
+<line x1="157" y1="320" x2="157" y2="343" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="55" y="345" width="205" height="48" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="157.5" y="366.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">agent-sandbox</text>
+<text x="157.5" y="381.0" text-anchor="middle" font-size="10.5" fill="#4a5568">crea el sandbox</text>
+<line x1="382" y1="320" x2="382" y2="343" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="280" y="345" width="205" height="48" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="382.5" y="366.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">NetworkPolicy</text>
+<text x="382.5" y="381.0" text-anchor="middle" font-size="10.5" fill="#4a5568">cierra la red, también el DNS</text>
+<line x1="607" y1="320" x2="607" y2="343" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="505" y="345" width="205" height="48" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="607.5" y="366.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">agentgateway</text>
+<text x="607.5" y="381.0" text-anchor="middle" font-size="10.5" fill="#4a5568">rutas y credenciales</text>
+<line x1="832" y1="320" x2="832" y2="343" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<rect x="730" y="345" width="205" height="48" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="832.5" y="366.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">OPA</text>
+<text x="832.5" y="381.0" text-anchor="middle" font-size="10.5" fill="#4a5568">políticas generadas</text>
+<text x="625" y="313" text-anchor="start" font-size="10.5" font-weight="400" fill="#374151">genera y configura</text>
+<rect x="55" y="450" width="290" height="200" rx="8" fill="#fff1d6" stroke="#d98a1f" stroke-width="1.5"/>
+<text x="200.0" y="554.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330"></text>
+<text x="200" y="472" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2330">Sandbox del agente</text>
+<text x="200" y="487" text-anchor="middle" font-size="10.5" font-weight="400" fill="#4a5568">namespace del equipo · uno por sesión</text>
+<rect x="70" y="498" width="260" height="40" rx="8" fill="#ffffff" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="200.0" y="515.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Agente</text>
+<text x="200.0" y="530.0" text-anchor="middle" font-size="10.5" fill="#4a5568">Claude Code, Codex, propio…</text>
+<rect x="70" y="546" width="260" height="40" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="200.0" y="563.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">gVisor o runc</text>
+<text x="200.0" y="578.0" text-anchor="middle" font-size="10.5" fill="#4a5568">aislamiento del runtime</text>
+<text x="200" y="610" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8a5200">Solo un token de corta duración</text>
+<text x="200" y="628" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8a5200">Sin secretos · red cerrada por defecto</text>
+<rect x="455" y="450" width="490" height="200" rx="8" fill="#ffffff" stroke="#4a5568" stroke-width="1.5"/>
+<text x="700" y="472" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2330">Gateways de la plataforma</text>
+<rect x="470" y="484" width="225" height="48" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="582.5" y="505.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">agentgateway: LLM · MCP · A2A</text>
+<text x="582.5" y="520.0" text-anchor="middle" font-size="10.5" fill="#4a5568">inyecta la credencial al salir</text>
+<rect x="705" y="484" width="225" height="48" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="817.5" y="505.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Proxy de egress</text>
+<text x="817.5" y="520.0" text-anchor="middle" font-size="10.5" fill="#4a5568">solo dominios permitidos; resuelve él</text>
+<rect x="470" y="540" width="225" height="48" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="582.5" y="561.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Permisos por herramienta</text>
+<text x="582.5" y="576.0" text-anchor="middle" font-size="10.5" fill="#4a5568">grants + OPA, también por argumentos</text>
+<rect x="705" y="540" width="225" height="48" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="817.5" y="561.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Conectores SSH y HTTP</text>
+<text x="817.5" y="576.0" text-anchor="middle" font-size="10.5" fill="#4a5568">sin shell · solo órdenes y rutas permitidas</text>
+<rect x="470" y="596" width="225" height="44" rx="8" fill="#dce8ff" stroke="#2b5fd9" stroke-width="1.5"/>
+<text x="582.5" y="615.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">Aprobación humana</text>
+<text x="582.5" y="630.0" text-anchor="middle" font-size="10.5" fill="#4a5568">las acciones críticas esperan</text>
+<rect x="705" y="596" width="225" height="44" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="817.5" y="615.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">OpenBao</text>
+<text x="817.5" y="630.0" text-anchor="middle" font-size="10.5" fill="#4a5568">secretos y CA de SSH</text>
+<line x1="345" y1="550" x2="453" y2="550" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<text x="399" y="542" text-anchor="middle" font-size="10.5" fill="#374151">única salida</text>
+<circle cx="399" cy="566" r="10" fill="#1b2330"/><text x="399" y="570" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">3</text>
+<circle cx="470" cy="540" r="10" fill="#1b2330"/><text x="470" y="544" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">4</text>
+<text x="1110" y="424" text-anchor="middle" font-size="12" font-weight="700" fill="#4a5568">Exterior</text>
+<text x="1110" y="440" text-anchor="middle" font-size="10.5" font-weight="400" fill="#4a5568">recibe la credencial inyectada</text>
+<rect x="1020" y="450" width="180" height="44" rx="8" fill="#ffffff" stroke="#8b94a1" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1110.0" y="476.5" text-anchor="middle" font-size="13" font-weight="400" fill="#1b2330">Modelos (LLM)</text>
+<rect x="1020" y="502" width="180" height="44" rx="8" fill="#ffffff" stroke="#8b94a1" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1110.0" y="528.5" text-anchor="middle" font-size="13" font-weight="400" fill="#1b2330">Servidores MCP</text>
+<rect x="1020" y="554" width="180" height="44" rx="8" fill="#ffffff" stroke="#8b94a1" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1110.0" y="580.5" text-anchor="middle" font-size="13" font-weight="400" fill="#1b2330">Máquinas por SSH</text>
+<rect x="1020" y="606" width="180" height="44" rx="8" fill="#ffffff" stroke="#8b94a1" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1110.0" y="632.5" text-anchor="middle" font-size="13" font-weight="400" fill="#1b2330">Internet permitido</text>
+<line x1="945" y1="550" x2="1018" y2="550" stroke="#374151" stroke-width="1.6" marker-end="url(#f)"/>
+<circle cx="982" cy="566" r="10" fill="#1b2330"/><text x="982" y="570" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">5</text>
+<rect x="55" y="668" width="890" height="42" rx="8" fill="#f3f4f6" stroke="#8b94a1" stroke-width="1.5"/>
+<text x="500.0" y="686.0" text-anchor="middle" font-size="13" font-weight="600" fill="#1b2330">OpenTelemetry → Prometheus · Tempo · Loki · Grafana</text>
+<text x="500.0" y="701.0" text-anchor="middle" font-size="10.5" fill="#4a5568">trazas correladas: mensaje → llamada a herramienta → decisión de política → conexión de red</text>
+<text x="30" y="756" text-anchor="start" font-size="12" font-weight="700" fill="#1b2330">Recorrido de una sesión</text>
+<circle cx="40" cy="780" r="10" fill="#1b2330"/><text x="40" y="784" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1</text>
+<text x="56" y="784" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">Se crea una AgentSession</text>
+<circle cx="640" cy="780" r="10" fill="#1b2330"/><text x="640" y="784" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">2</text>
+<text x="656" y="784" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">El operador crea el sandbox, cierra la red y emite el token</text>
+<circle cx="40" cy="806" r="10" fill="#1b2330"/><text x="40" y="810" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">3</text>
+<text x="56" y="810" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">El agente llama a una herramienta: solo sale por los gateways</text>
+<circle cx="640" cy="806" r="10" fill="#1b2330"/><text x="640" y="810" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">4</text>
+<text x="656" y="810" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">Se decide por herramienta y argumentos; lo crítico espera aprobación</text>
+<circle cx="40" cy="832" r="10" fill="#1b2330"/><text x="40" y="836" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">5</text>
+<text x="56" y="836" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">El gateway inyecta la credencial y hace la llamada</text>
+<circle cx="640" cy="832" r="10" fill="#1b2330"/><text x="640" y="836" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">6</text>
+<text x="656" y="836" text-anchor="start" font-size="12" font-weight="400" fill="#1b2330">La decisión queda en auditoría y en la traza</text>
+</svg>

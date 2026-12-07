@@ -1,0 +1,12 @@
+# What the operator would generate for one AgentSession: a claim on the agent's warm pool,
+# labelled with the session it belongs to.
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxClaim
+metadata:
+  name: session-s1
+  namespace: team-sre
+  labels:
+    atalaya.dev/session: s1
+spec:
+  warmPoolRef:
+    name: sre-agent

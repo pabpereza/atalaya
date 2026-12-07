@@ -1,0 +1,106 @@
+# Egress proxy of proof of concept P4.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-gateways
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: egress-proxy
+  namespace: platform-gateways
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-egress-proxy
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["list"]          # find the pod behind a source IP
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-egress-proxy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-egress-proxy
+subjects:
+- kind: ServiceAccount
+  name: egress-proxy
+  namespace: platform-gateways
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: egress-policy
+  namespace: platform-gateways
+data:
+  # What the operator would render from AgentPolicy (egress) and ClusterEgressPolicy.
+  policy.json: |
+    {
+      "agents": {
+        "team-sre/net-agent": ["example.com", "*.wikipedia.org", "localtest.me"]
+      },
+      "denyCIDRs": [
+        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+        "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: egress-proxy
+  namespace: platform-gateways
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: egress-proxy }
+  template:
+    metadata:
+      labels: { app: egress-proxy }
+    spec:
+      serviceAccountName: egress-proxy
+      containers:
+      - name: proxy
+        # kind on Docker Desktop cannot see locally built images, so the proxy is
+        # compiled at start-up from its source (standard library only) in a ConfigMap.
+        image: golang:1.27.1-alpine
+        command: ["sh", "-c", "mkdir -p /tmp/src && cp /src/* /tmp/src/ && cd /tmp/src && go build -o /tmp/egress-proxy . && exec /tmp/egress-proxy -policy /etc/atalaya/policy.json"]
+        env:
+        - { name: HOME, value: /tmp }
+        - { name: GOCACHE, value: /tmp/gocache }
+        - { name: CGO_ENABLED, value: "0" }
+        ports: [{ containerPort: 3128 }]
+        readinessProbe:
+          tcpSocket: { port: 3128 }
+          periodSeconds: 2
+        volumeMounts:
+        - { name: policy, mountPath: /etc/atalaya }
+        - { name: src, mountPath: /src }
+        - { name: tmp, mountPath: /tmp }
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: { drop: ["ALL"] }
+      volumes:
+      - name: policy
+        configMap: { name: egress-policy }
+      - name: src
+        configMap: { name: egress-proxy-src }
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: egress-proxy
+  namespace: platform-gateways
+spec:
+  selector: { app: egress-proxy }
+  ports: [{ port: 3128, targetPort: 3128 }]

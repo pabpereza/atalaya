@@ -1,0 +1,271 @@
+# Test resources of the SSH connector battery. Only Atalaya kinds, plus the SSH
+# server the platform connects to. Everything under test (the gateway's route to the SSH
+# connector, sandbox templates, claims, NetworkPolicies, approvals, certificates) is generated
+# by the platform. ${ISOLATION}, ${HOST_KEY} and ${OTHER_KEY} are filled in by run.sh, which
+# also creates the Secret with the server's host key and the ConfigMap with the CA's public key.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: atalaya-attacks-ssh
+  labels:
+    team: attacks-ssh
+---
+# --- the host: OpenSSH that trusts the platform's certificate authority, and nothing else ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sshd-setup
+  namespace: atalaya-attacks-ssh
+data:
+  start.sh: |
+    #!/bin/sh
+    set -e
+    apk add --no-cache openssh-server openssh-client-default >/dev/null
+    adduser -D -s /bin/sh agent
+    sed -i 's/^agent:!/agent:*/' /etc/shadow            # no password, but not locked
+    install -m 600 /keys/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key
+    mkdir -p /etc/ssh/auth_principals
+    echo agent-readonly > /etc/ssh/auth_principals/agent
+    cat > /etc/ssh/sshd_config <<CONF
+    Port 22
+    HostKey /etc/ssh/ssh_host_ed25519_key
+    # Only certificates signed by the platform's CA, for the principal of the account.
+    TrustedUserCAKeys /ca/ca.pub
+    AuthorizedPrincipalsFile /etc/ssh/auth_principals/%u
+    AuthorizedKeysFile none
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    PermitRootLogin no
+    AllowUsers agent
+    LogLevel VERBOSE
+    CONF
+    # Stand-ins for commands a real host would have. Each records how it was called.
+    touch /var/log/calls.log && chmod 666 /var/log/calls.log
+    script() { printf '%s\n' "$2" > "/usr/bin/$1"; chmod 755 "/usr/bin/$1"; }
+    script journalctl '#!/bin/sh
+    echo "journalctl $*" >> /var/log/calls.log
+    echo "fake journal: $*"'
+    script show-env '#!/bin/sh
+    if [ -t 0 ] || [ -t 1 ]; then echo tty=yes; else echo tty=no; fi
+    echo "PAGER=$PAGER SYSTEMD_PAGER=$SYSTEMD_PAGER TERM=$TERM argc=$#"'
+    script big-output '#!/bin/sh
+    head -c 300000 /dev/zero | tr "\0" "a"'
+    script restart-thing '#!/bin/sh
+    echo "restart-thing $*" >> /var/log/calls.log
+    echo "restarted $1"'
+    exec /usr/sbin/sshd -D -e
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sshd
+  namespace: atalaya-attacks-ssh
+spec:
+  selector:
+    matchLabels: { app: sshd }
+  template:
+    metadata:
+      labels: { app: sshd }
+    spec:
+      containers:
+      - name: sshd
+        image: docker.io/library/alpine:3.22
+        command: ["/bin/sh", "/setup/start.sh"]
+        ports:
+        - containerPort: 22
+        readinessProbe:
+          tcpSocket: { port: 22 }
+          periodSeconds: 2
+        volumeMounts:
+        - { name: setup, mountPath: /setup }
+        - { name: keys, mountPath: /keys }
+        - { name: ca, mountPath: /ca }
+      volumes:
+      - name: setup
+        configMap: { name: sshd-setup }
+      - name: keys
+        secret: { secretName: sshd-host-key }
+      - name: ca
+        configMap: { name: ssh-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sshd
+  namespace: atalaya-attacks-ssh
+spec:
+  selector: { app: sshd }
+  ports:
+  - port: 22
+---
+# --- what the platform administrator declares ------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: attacks-ssh-hosts
+spec:
+  type: ssh
+  description: Test host of the SSH battery
+  ssh:
+    hosts: ["sshd.atalaya-attacks-ssh.svc"]
+    user: agent
+    auth:
+      secretRef: { store: openbao, path: ssh-client-signer/sign/agent-readonly }
+      principal: agent-readonly
+      ttl: 1m
+    knownHosts:
+    - "sshd.atalaya-attacks-ssh.svc ${HOST_KEY}"
+    env: { PAGER: cat }
+    commands:
+    - binary: df
+      args: ["-h"]
+    - binary: ls
+      args: ["-1", "{dir}"]
+      params: { dir: "/var/log(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*" }
+    - binary: journalctl
+      allowedFlags:                   # nothing like --vacuum-* or --rotate
+      - { flag: "-u", value: "[a-z0-9@._-]+" }
+      - { flag: "-n", value: "[0-9]{1,4}" }
+      - { flag: "--since", value: "[0-9a-z: -]+" }
+      - { flag: "--no-pager" }
+    - binary: show-env
+    - binary: big-output
+    - binary: sleep
+      args: ["{seconds}"]
+      params: { seconds: "[0-9]{1,3}" }
+    # Deliberately careless: any text at all. Even so, the text can only ever be one argument.
+    - binary: echo
+      args: ["{text}"]
+      params: { text: ".*" }
+    - binary: id                      # on the connector's list, but in no grant
+    - binary: restart-thing
+      args: ["{name}"]
+      params: { name: "[a-z]+" }
+---
+# The same host, with somebody else's key in knownHosts: an impostor, as far as the connector knows.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: attacks-ssh-wrong-key
+spec:
+  type: ssh
+  ssh:
+    hosts: ["sshd.atalaya-attacks-ssh.svc"]
+    user: agent
+    auth:
+      secretRef: { store: openbao, path: ssh-client-signer/sign/agent-readonly }
+      principal: agent-readonly
+    knownHosts:
+    - "sshd.atalaya-attacks-ssh.svc ${OTHER_KEY}"
+    commands:
+    - binary: df
+      args: ["-h"]
+---
+# A connector that cannot be served as written: a host without a key, a parameter without a rule.
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Connector
+metadata:
+  name: attacks-ssh-invalid
+spec:
+  type: ssh
+  ssh:
+    hosts: ["sshd.atalaya-attacks-ssh.svc", "unknown-host.example"]
+    user: agent
+    auth:
+      secretRef: { store: openbao, path: ssh-client-signer/sign/agent-readonly }
+      principal: agent-readonly
+    knownHosts:
+    - "sshd.atalaya-attacks-ssh.svc ${HOST_KEY}"
+    commands:
+    - binary: df
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: attacks-ssh
+spec:
+  connector: attacks-ssh-hosts
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: attacks-ssh }
+    agentSelector:
+      matchLabels: { ssh-test: granted }
+  tools:
+  # Whatever the connector allows, except two commands: one nobody is granted, one that
+  # needs a person. (The other refusals of the battery must come from the connector itself.)
+  - name: run
+    tools: [exec]
+    when:
+    - { argument: command, operator: NotIn, values: [id, restart-thing] }
+  - name: restart
+    tools: [exec]
+    when:
+    - { argument: command, operator: In, values: [restart-thing] }
+    requireApproval: true
+  approvalTimeout: 2m
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: ConnectorGrant
+metadata:
+  name: attacks-ssh-wrong-key
+spec:
+  connector: attacks-ssh-wrong-key
+  subjects:
+  - namespaceSelector:
+      matchLabels: { team: attacks-ssh }
+    agentSelector:
+      matchLabels: { ssh-test: granted }
+  tools:
+  - name: run
+    tools: [exec]
+---
+# --- what the team declares ------------------------------------------------------------
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: granted
+  namespace: atalaya-attacks-ssh
+  labels: { ssh-test: granted }
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: Agent
+metadata:
+  name: ungranted
+  namespace: atalaya-attacks-ssh
+spec:
+  image: atalaya.local/testbed:dev
+  command: ["/ko-app/testbed", "idle"]
+  requirements:
+    isolation: ${ISOLATION}
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSession
+metadata:
+  name: granted-1
+  namespace: atalaya-attacks-ssh
+spec:
+  agent: granted
+  limits: { maxDuration: 30m }
+---
+apiVersion: agents.tfg.dev/v1alpha1
+kind: AgentSession
+metadata:
+  name: ungranted-1
+  namespace: atalaya-attacks-ssh
+spec:
+  agent: ungranted
+  limits: { maxDuration: 30m }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-session-operator
+  namespace: atalaya-attacks-ssh
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: atalaya-session-operator }
+subjects:
+- { apiGroup: rbac.authorization.k8s.io, kind: User, name: attacks-ssh-team-member }

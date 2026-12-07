@@ -1,0 +1,183 @@
+# BFF: the backend of the consoles.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atalaya-bff
+  namespace: atalaya-system
+---
+# What the BFF may do with its own identity. None of it is done on behalf of a user: every
+# request of a user is authorized as that user (SubjectAccessReview), and what users read and
+# change in Kubernetes they do with their own credentials.
+#   - watch sessions and approvals: it is the A2A client of every session and records the
+#     conversations;
+#   - patch sessions: only to report the state of each session's task in the annotations
+#     a2a.atalaya.dev/*. The admission policy atalaya-session-report (config/admission) refuses
+#     any other change it tries, and refuses those annotations from anybody else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: atalaya-bff
+rules:
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agentsessions", "toolapprovals"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["agents.tfg.dev"]
+  resources: ["agentsessions"]
+  verbs: ["patch"]
+# The CA of its self-signed serving certificate, in its own APIService and no other.
+- apiGroups: ["apiregistration.k8s.io"]
+  resources: ["apiservices"]
+  resourceNames: ["v1alpha1.console.atalaya.dev"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-bff
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: atalaya-bff
+subjects:
+- kind: ServiceAccount
+  name: atalaya-bff
+  namespace: atalaya-system
+---
+# To ask the API server who a token belongs to (TokenReview) and what a user may do
+# (SubjectAccessReview): the standard role of a service that delegates both.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: atalaya-bff-auth-delegator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+- kind: ServiceAccount
+  name: atalaya-bff
+  namespace: atalaya-system
+---
+# To recognise the API server when it calls the BFF as an aggregated API: the CA of its
+# front-proxy client certificate and the names of the identity headers.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: atalaya-bff-auth-reader
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: extension-apiserver-authentication-reader
+subjects:
+- kind: ServiceAccount
+  name: atalaya-bff
+  namespace: atalaya-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atalaya-bff
+  namespace: atalaya-system
+  labels:
+    app.kubernetes.io/name: atalaya-bff
+spec:
+  # One replica: the BFF follows the stream of every session's task, and two would record
+  # each conversation twice.
+  replicas: 1
+  strategy:
+    # The old pod stops before the new one starts: never two at a time.
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atalaya-bff
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atalaya-bff
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+    spec:
+      serviceAccountName: atalaya-bff
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: bff
+        image: atalaya.local/bff:dev
+        imagePullPolicy: IfNotPresent
+        args:
+        - --listen=:8443
+        - --metrics-bind-address=:9090
+        # The audit trail and the conversations live in PostgreSQL (deploy/lab/postgres.sh).
+        - --audit=postgres
+        env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef: { fieldPath: metadata.namespace }
+        - name: ATALAYA_AUDIT_DSN
+          valueFrom:
+            secretKeyRef: { name: atalaya-audit-db, key: dsn, optional: true }
+        envFrom:
+        # Where the collector, Prometheus and Loki are (deploy/lab/observability.sh).
+        - configMapRef: { name: atalaya-telemetry, optional: true }
+        ports:
+        - name: https
+          containerPort: 8443
+        - name: metrics
+          containerPort: 9090
+        livenessProbe:
+          httpGet: { path: /healthz, port: metrics }
+          initialDelaySeconds: 10
+        readinessProbe:
+          httpGet: { path: /readyz, port: metrics }
+          periodSeconds: 2
+        resources:
+          requests: { cpu: 20m, memory: 48Mi }
+          limits: { memory: 256Mi }
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - { name: gateway-token, mountPath: /var/run/atalaya/gateway, readOnly: true }
+      volumes:
+      # The BFF's identity at the gateway, where only it may use the session routes: a token
+      # for the gateways' audience, which the Kubernetes API does not accept.
+      - name: gateway-token
+        projected:
+          sources:
+          - serviceAccountToken: { path: token, audience: atalaya-gateway, expirationSeconds: 600 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atalaya-bff
+  namespace: atalaya-system
+spec:
+  selector:
+    app.kubernetes.io/name: atalaya-bff
+  ports:
+  - name: https
+    port: 443
+    targetPort: https
+---
+# The BFF's API as an aggregated API of the cluster: the API server authenticates
+# the user, checks RBAC on this group and passes the request on with the user's identity. The
+# CA of the BFF's certificate (spec.caBundle) is published by the BFF itself.
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1alpha1.console.atalaya.dev
+spec:
+  group: console.atalaya.dev
+  version: v1alpha1
+  groupPriorityMinimum: 1000
+  versionPriority: 15
+  service:
+    name: atalaya-bff
+    namespace: atalaya-system
+    port: 443

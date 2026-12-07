@@ -1,0 +1,64 @@
+# Only the operator may mark a session as a run of an AgentSchedule.
+#
+# The operator creates the sessions of a schedule with the label agents.tfg.dev/schedule and a
+# controller ownerReference to the schedule. Both mean something: the label makes the session
+# single-turn (the operator ends it once its agent waits for a reply), and both make the audit
+# trail name the schedule, not a person, as the origin of the session's first message. A team
+# member who may create sessions must not be able to pass one of theirs for a scheduled run,
+# nor slip a session into a schedule's history. RBAC cannot look at labels, so this policy
+# does: nobody but the operator may add or change that label, or add an ownerReference to an
+# AgentSchedule. Removing them stays possible (the garbage collector removes ownerReferences
+# when a schedule is deleted with the orphan policy).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: atalaya-session-origin
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["agents.tfg.dev"]
+      apiVersions: ["*"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["agentsessions"]
+  variables:
+  - name: isOperator
+    expression: >-
+      request.userInfo.username == 'system:serviceaccount:atalaya-system:atalaya-operator'
+  - name: newSchedule
+    expression: >-
+      has(object.metadata.labels) && 'agents.tfg.dev/schedule' in object.metadata.labels
+      ? object.metadata.labels['agents.tfg.dev/schedule'] : ''
+  - name: oldSchedule
+    expression: >-
+      oldObject != null && has(oldObject.metadata.labels) && 'agents.tfg.dev/schedule' in oldObject.metadata.labels
+      ? oldObject.metadata.labels['agents.tfg.dev/schedule'] : ''
+  - name: newOwners
+    expression: >-
+      has(object.metadata.ownerReferences)
+      ? object.metadata.ownerReferences.filter(o, o.kind == 'AgentSchedule').map(o, o.uid) : []
+  - name: oldOwners
+    expression: >-
+      oldObject != null && has(oldObject.metadata.ownerReferences)
+      ? oldObject.metadata.ownerReferences.filter(o, o.kind == 'AgentSchedule').map(o, o.uid) : []
+  - name: labelUnchanged
+    expression: >-
+      variables.newSchedule == '' || variables.newSchedule == variables.oldSchedule
+  - name: noNewOwner
+    expression: >-
+      variables.newOwners.all(u, u in variables.oldOwners)
+  validations:
+  - expression: >-
+      variables.isOperator || (variables.labelUnchanged && variables.noNewOwner)
+    message: >-
+      the label agents.tfg.dev/schedule and ownerReferences to an AgentSchedule mark the runs
+      of a schedule and are set only by the platform; create an AgentSchedule instead
+    reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: atalaya-session-origin
+spec:
+  policyName: atalaya-session-origin
+  validationActions: ["Deny", "Audit"]
